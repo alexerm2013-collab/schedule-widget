@@ -74,6 +74,10 @@ object Classroom {
     private val stop = setOf("de", "la", "el", "los", "las", "del", "y", "e", "en", "the", "of", "and", "con", "por", "un", "una", "a", "o", "и", "в", "на")
     private val sep = Regex("[^\\p{L}\\p{N}]+")
 
+    fun disp(n: String): String = n.substringBefore("|").trim()
+
+    fun keys(n: String): String = if (n.contains("|")) n.substringAfter("|") else n
+
     fun match(tasks: List<Task>, lesson: String): List<Task> {
         val toks = norm(lesson).split(sep).filter { it.length >= 2 && !it[0].isDigit() && it !in stop }
         if (toks.isEmpty()) return emptyList()

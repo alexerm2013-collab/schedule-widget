@@ -30,14 +30,27 @@ class SchedWidget : AppWidgetProvider() {
 
     override fun onReceive(c: Context, i: Intent) {
         super.onReceive(c, i)
-        if (i.action == TICK) {
-            updateAll(c)
-            schedule(c)
+        when (i.action) {
+            TICK -> {
+                updateAll(c)
+                schedule(c)
+            }
+            CYCLE -> {
+                val id = i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
+                if (id != -1) {
+                    val all = Store.loadAll(c)
+                    val cur = Store.forWidget(c, id)
+                    val nx = all[(all.indexOfFirst { it.id == cur.id } + 1) % all.size]
+                    Store.setWidgetSel(c, id, nx.id)
+                    upd(c, AppWidgetManager.getInstance(c), id)
+                }
+            }
         }
     }
 
     companion object {
         const val TICK = "app.schedule.widget.TICK"
+        const val CYCLE = "app.schedule.widget.CYCLE"
 
         private fun tickIntent(c: Context) = PendingIntent.getBroadcast(
             c, 1, Intent(c, SchedWidget::class.java).setAction(TICK),
@@ -56,11 +69,18 @@ class SchedWidget : AppWidgetProvider() {
             var h = (o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 150) * d).toInt().coerceAtLeast(150)
             val k = Math.sqrt(900_000.0 / (w.toDouble() * h))
             if (k < 1) { w = (w * k).toInt(); h = (h * k).toInt() }
+            val sch = Store.forWidget(c, id)
             val rv = RemoteViews(c.packageName, R.layout.widget)
-            rv.setImageViewBitmap(R.id.img, Render.draw(c, w, h))
+            rv.setImageViewBitmap(R.id.img, Render.draw(c, w, h, sch))
             rv.setOnClickPendingIntent(
                 R.id.img,
                 PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
+            )
+            val cyc = Intent(c, SchedWidget::class.java).setAction(CYCLE)
+                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
+            rv.setOnClickPendingIntent(
+                R.id.pick,
+                PendingIntent.getBroadcast(c, 1000 + id, cyc, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             )
             m.updateAppWidget(id, rv)
         }

@@ -2,6 +2,7 @@ package app.schedule.widget
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.TimePickerDialog
 import android.graphics.Color
 import android.graphics.Typeface
@@ -22,7 +23,9 @@ import android.widget.Toast
 import java.util.Calendar
 
 class MainActivity : Activity() {
-    private lateinit var data: MutableMap<Int, MutableList<Item>>
+    private lateinit var scheds: MutableList<Sched>
+    private lateinit var cur: Sched
+    private val data: MutableMap<Int, MutableList<Item>> get() = cur.days
     private var day = Calendar.MONDAY
     private var page = 0
     private var accent = 0
@@ -37,7 +40,8 @@ class MainActivity : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        data = Store.load(this)
+        scheds = Store.loadAll(this)
+        cur = scheds.firstOrNull { it.id == Store.activeId(this) } ?: scheds[0]
         day = Calendar.getInstance().get(Calendar.DAY_OF_WEEK)
         if (data.values.all { it.isEmpty() }) data[day] = mutableListOf(Item("l", 480, 520))
         accent = Store.accent(this)
@@ -68,10 +72,13 @@ class MainActivity : Activity() {
     }
 
     private fun persist() {
-        Store.save(this, data)
+        Store.saveAll(this, scheds)
+        Store.setActive(this, cur.id)
         Store.setStyle(this, accent, bg, glass)
         SchedWidget.updateAll(this)
     }
+
+    private fun newId() = System.currentTimeMillis().toString(36)
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -179,6 +186,77 @@ class MainActivity : Activity() {
         render()
     }
 
+    private fun copyDays(m: Map<Int, List<Item>>): MutableMap<Int, MutableList<Item>> {
+        val r = mutableMapOf<Int, MutableList<Item>>()
+        for ((k, l) in m) r[k] = l.map { it.copy() }.toMutableList()
+        return r
+    }
+
+    private fun padded(v: View): View {
+        val l = LinearLayout(this)
+        l.setPadding(dp(20), dp(8), dp(20), 0)
+        l.addView(v)
+        return l
+    }
+
+    private fun saveDialog() {
+        val e = EditText(this)
+        e.setText(cur.name)
+        e.setSelectAllOnFocus(true)
+        AlertDialog.Builder(this)
+            .setTitle(s("sched_name"))
+            .setView(padded(e))
+            .setPositiveButton(s("save")) { _, _ ->
+                cur.name = e.text.toString().trim().ifBlank { cur.name }
+                persist()
+                render()
+                Toast.makeText(this, s("saved"), Toast.LENGTH_SHORT).show()
+            }
+            .setNeutralButton(s("save_new")) { _, _ ->
+                var nm = e.text.toString().trim()
+                if (nm.isBlank() || nm == cur.name) nm = cur.name + " 2"
+                val n = Sched(newId(), nm, copyDays(cur.days))
+                scheds.add(n)
+                cur = n
+                persist()
+                render()
+                Toast.makeText(this, s("saved"), Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(s("cancel"), null)
+            .show()
+    }
+
+    private fun newDialog() {
+        val e = EditText(this)
+        AlertDialog.Builder(this)
+            .setTitle(s("sched_name"))
+            .setView(padded(e))
+            .setPositiveButton(s("save")) { _, _ ->
+                val nm = e.text.toString().trim().ifBlank { s("title") + " " + (scheds.size + 1) }
+                val n = Sched(newId(), nm, mutableMapOf())
+                n.days[day] = mutableListOf(Item("l", 480, 520))
+                scheds.add(n)
+                cur = n
+                persist()
+                render()
+            }
+            .setNegativeButton(s("cancel"), null)
+            .show()
+    }
+
+    private fun deleteDialog() {
+        AlertDialog.Builder(this)
+            .setMessage(s("delete_q").format(cur.name))
+            .setPositiveButton(s("delete")) { _, _ ->
+                scheds.remove(cur)
+                cur = scheds[0]
+                persist()
+                render()
+            }
+            .setNegativeButton(s("cancel"), null)
+            .show()
+    }
+
     private fun show(col: LinearLayout) {
         val scroll = ScrollView(this)
         scroll.setBackgroundColor(Color.BLACK)
@@ -254,6 +332,37 @@ class MainActivity : Activity() {
         head.addView(sb)
         col.addView(head)
 
+        val sbar = LinearLayout(this)
+        for (sc in scheds) {
+            val b = btn(sc.name, if (sc === cur) accent else 0x33FFFFFF) {
+                persist()
+                cur = sc
+                Store.setActive(this, sc.id)
+                render()
+            }
+            val lp = LinearLayout.LayoutParams(-2, dp(40))
+            lp.rightMargin = dp(6)
+            b.layoutParams = lp
+            sbar.addView(b)
+        }
+        val plus = btn("+") { newDialog() }
+        plus.layoutParams = LinearLayout.LayoutParams(dp(48), dp(40))
+        sbar.addView(plus)
+        val sScroll = HorizontalScrollView(this)
+        sScroll.isHorizontalScrollBarEnabled = false
+        sScroll.setPadding(0, dp(12), 0, 0)
+        sScroll.addView(sbar)
+        col.addView(sScroll)
+
+        val act = LinearLayout(this)
+        act.setPadding(0, dp(8), 0, 0)
+        act.addView(btn("💾 " + s("save")) { saveDialog() })
+        if (scheds.size > 1) {
+            act.addView(tv("  "))
+            act.addView(btn("🗑 " + s("delete")) { deleteDialog() })
+        }
+        col.addView(act)
+
         if (data.values.sumOf { it.size } <= 1) {
             val h = tv(s("hint"), 14f, false, 200)
             h.setPadding(0, dp(8), 0, dp(8))
@@ -321,6 +430,9 @@ class MainActivity : Activity() {
         val foot = tv(s("foot"), 12f, false, 150)
         foot.setPadding(0, dp(20), 0, 0)
         col.addView(foot)
+        val foot2 = tv(s("foot2"), 12f, false, 150)
+        foot2.setPadding(0, dp(6), 0, 0)
+        col.addView(foot2)
 
         show(col)
     }

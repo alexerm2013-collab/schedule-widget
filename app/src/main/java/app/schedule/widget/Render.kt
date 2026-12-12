@@ -49,7 +49,7 @@ object Render {
         return p
     }
 
-    fun draw(c: Context, wPx: Int, hPx: Int): Bitmap {
+    fun draw(c: Context, wPx: Int, hPx: Int, sch: Sched): Bitmap {
         val bmp = Bitmap.createBitmap(wPx, hPx, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
         val sc = wPx / 400f
@@ -88,7 +88,7 @@ object Render {
         val dow = cal.get(Calendar.DAY_OF_WEEK)
         val hour = cal.get(Calendar.HOUR_OF_DAY)
         val now = hour * 60 + cal.get(Calendar.MINUTE) + cal.get(Calendar.SECOND) / 60f
-        val data = Store.load(c)
+        val data = sch.days
         val items = data[dow].orEmpty().sortedBy { it.s }
         val les = items.filter { it.t == "l" }
         val cur = items.firstOrNull { it.s <= now && now < it.e }
@@ -98,7 +98,7 @@ object Render {
         val hwt = les.map { l ->
             if (l.hw.isNotBlank()) l.hw
             else {
-                val t = Classroom.match(tasks, l.n).firstOrNull()
+                val t = Classroom.match(tasks, Classroom.keys(l.n)).firstOrNull()
                 if (t != null) "${t.title} (${Classroom.date(t.due)})" else ""
             }
         }
@@ -133,8 +133,15 @@ object Render {
         }
 
         val lw = 162f
-        text(top, 18f, 34f, tp(11f, false, fg, 160), lw)
-        text(greet, 18f, 64f, tp(22f, true, fg), lw)
+        val cp = tp(11f, true, fg, 230)
+        val cname = TextUtils.ellipsize("▾ " + sch.name, cp, lw - 16f, TextUtils.TruncateAt.END).toString()
+        val cw = cp.measureText(cname) + 16f
+        val chip = Paint(Paint.ANTI_ALIAS_FLAG)
+        chip.color = Color.argb(46, Color.red(fg), Color.green(fg), Color.blue(fg))
+        cv.drawRoundRect(RectF(14f, 8f, 14f + cw, 27f), 9f, 9f, chip)
+        cv.drawText(cname, 22f, 21f, cp)
+        text(top, 18f, 46f, tp(11f, false, fg, 160), lw)
+        text(greet, 18f, 72f, tp(22f, true, fg), lw)
         text(sub, 18f, H - 48f, tp(11f, false, fg, 160), lw)
         text(v, 18f, H - 26f, tp(17f, true, accent), lw)
 
@@ -171,7 +178,7 @@ object Render {
                 name.color = if (isCur) Color.WHITE else fg
                 time.color = if (isCur) Color.WHITE else fg
                 time.alpha = if (isCur) 220 else 170
-                text("${i + 1}. ${l.n.ifBlank { L.t(c, "lesson") }}", x0, y + 16f, name, rw - 50f)
+                text("${i + 1}. ${Classroom.disp(l.n).ifBlank { L.t(c, "lesson") }}", x0, y + 16f, name, rw - 50f)
                 cv.drawText(fmt(l.s), W - 14f, y + 15.5f, time)
                 if (hwt[i].isNotBlank()) text(L.t(c, "hw") + hwt[i], x0 + 8f, y + 33f, hwp, rw - 8f)
                 y += hgt(i)

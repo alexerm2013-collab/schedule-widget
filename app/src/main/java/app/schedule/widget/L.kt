@@ -6,6 +6,14 @@ import android.content.Context
 object L {
     private val m: Map<String, Array<String>> = mapOf(
         "title" to arrayOf("Расписание", "Schedule", "Horario", "Emploi du temps", "Stundenplan", "Horário", "Orario", "课程表", "الجدول الدراسي", "समय सारणी"),
+        "save" to arrayOf("Сохранить", "Save", "Guardar", "Enregistrer", "Speichern", "Salvar", "Salva", "保存", "حفظ", "सहेजें"),
+        "saved" to arrayOf("Сохранено", "Saved", "Guardado", "Enregistré", "Gespeichert", "Salvo", "Salvato", "已保存", "تم الحفظ", "सहेजा गया"),
+        "save_new" to arrayOf("Сохранить как новое", "Save as new", "Guardar como nuevo", "Enregistrer comme nouveau", "Als neu speichern", "Salvar como novo", "Salva come nuovo", "另存为新的", "حفظ كجديد", "नए के रूप में सहेजें"),
+        "delete" to arrayOf("Удалить", "Delete", "Eliminar", "Supprimer", "Löschen", "Excluir", "Elimina", "删除", "حذف", "हटाएँ"),
+        "delete_q" to arrayOf("Удалить расписание «%s»?", "Delete schedule “%s”?", "¿Eliminar el horario «%s»?", "Supprimer l'emploi du temps « %s » ?", "Stundenplan „%s“ löschen?", "Excluir o horário «%s»?", "Eliminare l'orario «%s»?", "删除课程表“%s”？", "حذف الجدول «%s»؟", "क्या समय सारणी «%s» हटानी है?"),
+        "cancel" to arrayOf("Отмена", "Cancel", "Cancelar", "Annuler", "Abbrechen", "Cancelar", "Annulla", "取消", "إلغاء", "रद्द करें"),
+        "sched_name" to arrayOf("Название расписания", "Schedule name", "Nombre del horario", "Nom de l'emploi du temps", "Name des Stundenplans", "Nome do horário", "Nome dell'orario", "课程表名称", "اسم الجدول", "समय सारणी का नाम"),
+        "foot2" to arrayOf("В виджете нажми на название расписания слева вверху, чтобы переключить расписание.", "In the widget, tap the schedule name at the top left to switch schedules.", "En el widget, toca el nombre del horario (arriba a la izquierda) para cambiar de horario.", "Dans le widget, touche le nom de l'emploi du temps (en haut à gauche) pour changer.", "Tippe im Widget oben links auf den Namen des Stundenplans, um zu wechseln.", "No widget, toque no nome do horário (canto superior esquerdo) para alternar.", "Nel widget, tocca il nome dell'orario in alto a sinistra per cambiarlo.", "在小组件中点击左上角的课程表名称即可切换。", "في الأداة، اضغط على اسم الجدول في أعلى اليسار للتبديل.", "विजेट में ऊपर बाईं ओर समय सारणी के नाम पर टैप करके बदलें।"),
         "settings" to arrayOf("Настройки", "Settings", "Ajustes", "Paramètres", "Einstellungen", "Configurações", "Impostazioni", "设置", "الإعدادات", "सेटिंग्स"),
         "hint" to arrayOf(
             "Заполни 1-й урок: время и предмет. Затем жми «+ урок» и «+ перемена» — время подставится само.",
