@@ -1,6 +1,10 @@
 package app.schedule.widget
 
 import android.Manifest
+import android.accounts.Account
+import android.content.ContentResolver
+import android.content.ContentValues
+import android.os.Bundle
 import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
@@ -10,6 +14,8 @@ import java.util.Calendar
 import java.util.TimeZone
 
 data class Task(val title: String, val cal: String, val due: Long)
+
+data class Cal(val id: Long, val name: String, val account: String, val accType: String, val vis: Boolean, val sync: Boolean)
 
 object Classroom {
     private val prefix = Regex("(?iu)^\\s*(tarea|assignment|задание|devoir|tâche|tarefa|task)\\s*[:：]\\s*")
@@ -88,29 +94,67 @@ object Classroom {
         }
     }
 
-    fun diag(c: Context): String {
-        val sb = StringBuilder()
+    fun canWrite(c: Context) =
+        c.checkSelfPermission(Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
+
+    fun calendars(c: Context): List<Cal> {
+        val out = mutableListOf<Cal>()
         try {
-            val cc = c.contentResolver.query(
+            val q = c.contentResolver.query(
                 CalendarContract.Calendars.CONTENT_URI,
                 arrayOf(
+                    CalendarContract.Calendars._ID,
                     CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
                     CalendarContract.Calendars.ACCOUNT_NAME,
+                    CalendarContract.Calendars.ACCOUNT_TYPE,
                     CalendarContract.Calendars.VISIBLE,
                     CalendarContract.Calendars.SYNC_EVENTS
                 ),
                 null, null, null
             )
-            sb.append("Calendars: ").append(cc?.count ?: -1).append("\n")
-            var n = 0
-            cc?.use {
-                while (it.moveToNext() && n < 25) {
-                    n++
-                    val acc = (it.getString(1) ?: "").substringAfter("@")
-                    sb.append("• ").append(it.getString(0)).append(" [").append(acc)
-                        .append("] vis=").append(it.getInt(2)).append(" sync=").append(it.getInt(3)).append("\n")
+            q?.use {
+                while (it.moveToNext()) {
+                    out.add(
+                        Cal(
+                            it.getLong(0), it.getString(1) ?: "", it.getString(2) ?: "",
+                            it.getString(3) ?: "", it.getInt(4) == 1, it.getInt(5) == 1
+                        )
+                    )
                 }
             }
+        } catch (e: Exception) {
+        }
+        return out
+    }
+
+    fun setSync(c: Context, cal: Cal, on: Boolean): String {
+        var res = "ok"
+        try {
+            val v = ContentValues()
+            v.put(CalendarContract.Calendars.VISIBLE, if (on) 1 else 0)
+            v.put(CalendarContract.Calendars.SYNC_EVENTS, if (on) 1 else 0)
+            c.contentResolver.update(
+                ContentUris.withAppendedId(CalendarContract.Calendars.CONTENT_URI, cal.id), v, null, null
+            )
+        } catch (e: Exception) {
+            return "Error: " + e.toString()
+        }
+        if (on) {
+            try {
+                val ex = Bundle()
+                ex.putBoolean(ContentResolver.SYNC_EXTRAS_MANUAL, true)
+                ex.putBoolean(ContentResolver.SYNC_EXTRAS_EXPEDITED, true)
+                ContentResolver.requestSync(Account(cal.account, cal.accType), CalendarContract.AUTHORITY, ex)
+            } catch (e: Exception) {
+                res = "ok (sync: " + e.toString() + ")"
+            }
+        }
+        return res
+    }
+
+    fun diag(c: Context): String {
+        val sb = StringBuilder()
+        try {
             val s = Calendar.getInstance()
             s.set(Calendar.HOUR_OF_DAY, 0)
             s.set(Calendar.MINUTE, 0)
@@ -132,7 +176,7 @@ object Classroom {
             sb.append("Events 21d: ").append(ec?.count ?: -1).append("\n")
             var k = 0
             ec?.use {
-                while (it.moveToNext() && k < 8) {
+                while (it.moveToNext() && k < 6) {
                     k++
                     sb.append(date(it.getLong(2))).append(" · ").append(it.getString(0))
                         .append(" (").append(it.getString(1)).append(")\n")

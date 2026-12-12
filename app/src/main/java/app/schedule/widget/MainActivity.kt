@@ -55,6 +55,11 @@ class MainActivity : Activity() {
         persist()
     }
 
+    override fun onResume() {
+        super.onResume()
+        if (::scheds.isInitialized) render()
+    }
+
     override fun onBackPressed() {
         if (page == 1) {
             persist()
@@ -407,7 +412,7 @@ class MainActivity : Activity() {
         col.addView(ct)
         if (!Classroom.granted(this)) {
             val pb = btn(s("cls_perm")) {
-                requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), 7)
+                requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR), 7)
             }
             pb.layoutParams = LinearLayout.LayoutParams(-2, dp(44))
             col.addView(pb)
@@ -428,6 +433,37 @@ class MainActivity : Activity() {
             val info = tv(s("cls_info"), 12f, false, 150)
             info.setPadding(0, dp(8), 0, 0)
             col.addView(info)
+
+            val cth = tv(s("cal_title"), 16f, true)
+            cth.setPadding(0, dp(24), 0, dp(4))
+            col.addView(cth)
+            col.addView(tv(s("cal_hint"), 12f, false, 170))
+            if (!Classroom.canWrite(this)) {
+                val wb = btn(s("cal_perm")) {
+                    requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR), 8)
+                }
+                val wlp = LinearLayout.LayoutParams(-2, dp(44))
+                wlp.topMargin = dp(8)
+                wb.layoutParams = wlp
+                col.addView(wb)
+            } else {
+                val cals = Classroom.calendars(this)
+                    .filter { it.accType == "com.google" && !it.account.endsWith("@gmail.com") }
+                    .sortedBy { it.name }
+                for (cl in cals) {
+                    val csw = Switch(this)
+                    csw.text = cl.name
+                    csw.isChecked = cl.vis && cl.sync
+                    csw.setTextColor(Color.WHITE)
+                    csw.setPadding(0, dp(6), 0, dp(6))
+                    csw.setOnCheckedChangeListener { _, on ->
+                        val r = Classroom.setSync(this, cl, on)
+                        if (r.startsWith("Error")) Toast.makeText(this, r, Toast.LENGTH_LONG).show()
+                        render()
+                    }
+                    col.addView(csw)
+                }
+            }
         }
 
         val foot = tv(s("foot"), 12f, false, 150)
