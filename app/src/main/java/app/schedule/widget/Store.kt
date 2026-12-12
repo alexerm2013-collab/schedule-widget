@@ -11,6 +11,11 @@ object Store {
     fun accent(c: Context) = p(c).getInt("accent", 0xFFFF3B30.toInt())
     fun bg(c: Context) = p(c).getInt("bg", 0xFF000000.toInt())
     fun glass(c: Context) = p(c).getBoolean("glass", true)
+    fun lang(c: Context) = p(c).getInt("lang", 0).coerceIn(0, 2)
+    fun setLang(c: Context, v: Int) {
+        p(c).edit().putInt("lang", v).apply()
+    }
+
     fun setStyle(c: Context, accent: Int, bg: Int, glass: Boolean) {
         p(c).edit().putInt("accent", accent).putInt("bg", bg).putBoolean("glass", glass).apply()
     }

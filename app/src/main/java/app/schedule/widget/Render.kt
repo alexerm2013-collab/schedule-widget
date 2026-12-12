@@ -14,27 +14,28 @@ import android.text.TextUtils
 import java.util.Calendar
 
 object Render {
-    private val DN = mapOf(1 to "Вс", 2 to "Пн", 3 to "Вт", 4 to "Ср", 5 to "Чт", 6 to "Пт", 7 to "Сб")
-
     fun fmt(m: Int) = "%02d:%02d".format((m / 60) % 24, m % 60)
 
-    private fun dur(x: Float): String {
+    private fun dur(c: Context, x: Float): String {
         val v = Math.max(0, Math.ceil(x.toDouble()).toInt())
         val h = v / 60
         val k = v % 60
-        return if (h > 0) (if (k > 0) "$h ч. $k мин" else "$h ч.") else "$k мин"
+        val hh = L.t(c, "hr")
+        val mm = L.t(c, "min")
+        return if (h > 0) (if (k > 0) "$h $hh $k $mm" else "$h $hh") else "$k $mm"
     }
 
-    private fun nextLesson(data: Map<Int, List<Item>>, dow: Int): String {
+    private fun nextLesson(c: Context, data: Map<Int, List<Item>>, dow: Int): String {
+        val dn = L.t(c, "days").split(",")
         for (i in 1..7) {
             val d = (dow - 1 + i) % 7 + 1
             val f = data[d].orEmpty().filter { it.t == "l" }.minByOrNull { it.s } ?: continue
             val w = when (i) {
-                1 -> "завтра"
-                7 -> "через неделю"
-                else -> DN[d]
+                1 -> L.t(c, "tomorrow")
+                7 -> L.t(c, "week")
+                else -> dn[d - 1]
             }
-            return "$w в ${fmt(f.s)}"
+            return w + L.t(c, "at") + fmt(f.s)
         }
         return "—"
     }
@@ -93,25 +94,38 @@ object Render {
         val cur = items.firstOrNull { it.s <= now && now < it.e }
         val nl = les.firstOrNull { it.s > now }
 
+        val tasks = Classroom.fetch(c)
+        val hwt = les.map { l ->
+            if (l.hw.isNotBlank()) l.hw
+            else {
+                val t = Classroom.match(tasks, l.n).firstOrNull()
+                if (t != null) "${t.title} (${Classroom.date(t.due)})" else ""
+            }
+        }
+
         val top: String
         val sub: String
         val v: String
         when {
-            les.isEmpty() -> { top = "Сегодня уроков нет"; sub = "Следующий урок:"; v = nextLesson(data, dow) }
-            cur != null && cur.t == "l" -> { top = "Идёт урок ${les.indexOf(cur) + 1}"; sub = "До конца:"; v = dur(cur.e - now) }
+            les.isEmpty() -> { top = L.t(c, "none_today"); sub = L.t(c, "next"); v = nextLesson(c, data, dow) }
+            cur != null && cur.t == "l" -> {
+                top = L.t(c, "now").format(les.indexOf(cur) + 1)
+                sub = L.t(c, "till_end")
+                v = dur(c, cur.e - now)
+            }
             nl != null -> {
                 val before = now < les[0].s
-                top = if (before) "До начала уроков" else "Перемена"
-                sub = if (before) "Первый урок:" else "Следующий урок:"
-                v = "через " + dur(nl.s - now)
+                top = if (before) L.t(c, "before") else L.t(c, "recess")
+                sub = if (before) L.t(c, "first") else L.t(c, "next")
+                v = L.t(c, "in") + dur(c, nl.s - now)
             }
-            else -> { top = "Уроки закончились"; sub = "Следующий урок:"; v = nextLesson(data, dow) }
+            else -> { top = L.t(c, "over"); sub = L.t(c, "next"); v = nextLesson(c, data, dow) }
         }
         val greet = when {
-            hour < 5 -> "Доброй ночи"
-            hour < 12 -> "Доброе утро"
-            hour < 18 -> "Добрый день"
-            else -> "Добрый вечер"
+            hour < 5 -> L.t(c, "g_night")
+            hour < 12 -> L.t(c, "g_morning")
+            hour < 18 -> L.t(c, "g_day")
+            else -> L.t(c, "g_eve")
         }
 
         fun text(s: String, x: Float, y: Float, pt: TextPaint, maxW: Float) {
@@ -120,7 +134,7 @@ object Render {
 
         val lw = 162f
         text(top, 18f, 34f, tp(11f, false, fg, 160), lw)
-        text(greet, 18f, 64f, tp(23f, true, fg), lw)
+        text(greet, 18f, 64f, tp(22f, true, fg), lw)
         text(sub, 18f, H - 48f, tp(11f, false, fg, 160), lw)
         text(v, 18f, H - 26f, tp(17f, true, accent), lw)
 
@@ -128,17 +142,17 @@ object Render {
         val rw = W - x0 - 16f
         val avail = H - 28f
         if (les.isEmpty()) {
-            text("Добавь уроки в приложении", x0, 40f, tp(13f, false, fg, 170), rw)
+            text(L.t(c, "add_in_app"), x0, 40f, tp(13f, false, fg, 170), rw)
         } else {
             val name = tp(14f, true, fg)
             val time = tp(11f, false, fg, 170)
             time.textAlign = Paint.Align.RIGHT
             val hwp = tp(11f, false, fg, 170)
-            fun hgt(i: Item) = if (i.hw.isNotBlank()) 36f else 24f
+            fun hgt(i: Int) = if (hwt[i].isNotBlank()) 36f else 24f
             fun endIdx(s: Int): Int {
                 var h = 0f
                 var i = s
-                while (i < les.size && h + hgt(les[i]) <= avail) { h += hgt(les[i]); i++ }
+                while (i < les.size && h + hgt(i) <= avail) { h += hgt(i); i++ }
                 return i
             }
             val focus: Item? = if (cur != null && cur.t == "l") cur else nl
@@ -147,8 +161,8 @@ object Render {
             while (start < fi && endIdx(start) <= fi) start++
             var y = 16f
             for (i in start until endIdx(start)) {
-                val it = les[i]
-                val isCur = it === cur
+                val l = les[i]
+                val isCur = l === cur
                 if (isCur) {
                     val bp = Paint(Paint.ANTI_ALIAS_FLAG)
                     bp.color = accent
@@ -157,10 +171,10 @@ object Render {
                 name.color = if (isCur) Color.WHITE else fg
                 time.color = if (isCur) Color.WHITE else fg
                 time.alpha = if (isCur) 220 else 170
-                text("${i + 1}. ${it.n.ifBlank { "Урок" }}", x0, y + 16f, name, rw - 50f)
-                cv.drawText(fmt(it.s), W - 14f, y + 15.5f, time)
-                if (it.hw.isNotBlank()) text("ДЗ: ${it.hw}", x0 + 8f, y + 33f, hwp, rw - 8f)
-                y += hgt(it)
+                text("${i + 1}. ${l.n.ifBlank { L.t(c, "lesson") }}", x0, y + 16f, name, rw - 50f)
+                cv.drawText(fmt(l.s), W - 14f, y + 15.5f, time)
+                if (hwt[i].isNotBlank()) text(L.t(c, "hw") + hwt[i], x0 + 8f, y + 33f, hwp, rw - 8f)
+                y += hgt(i)
             }
         }
         return bmp

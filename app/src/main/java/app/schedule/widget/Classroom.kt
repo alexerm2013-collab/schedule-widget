@@ -1,0 +1,82 @@
+package app.schedule.widget
+
+import android.Manifest
+import android.content.ContentUris
+import android.content.Context
+import android.content.pm.PackageManager
+import android.provider.CalendarContract
+import java.text.Normalizer
+import java.util.Calendar
+import java.util.TimeZone
+
+data class Task(val title: String, val cal: String, val due: Long)
+
+object Classroom {
+    private val prefix = Regex("(?iu)^\\s*(tarea|assignment|задание|devoir|tâche|tarefa|task)\\s*[:：]\\s*")
+
+    fun granted(c: Context) =
+        c.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
+
+    fun norm(s: String): String =
+        Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(Regex("\\p{M}+"), "")
+
+    fun date(ms: Long): String {
+        val k = Calendar.getInstance()
+        k.timeInMillis = ms
+        return "%02d.%02d".format(k.get(Calendar.DAY_OF_MONTH), k.get(Calendar.MONTH) + 1)
+    }
+
+    fun fetch(c: Context): List<Task> {
+        if (!granted(c)) return emptyList()
+        val out = mutableListOf<Task>()
+        try {
+            val s = Calendar.getInstance()
+            s.set(Calendar.HOUR_OF_DAY, 0)
+            s.set(Calendar.MINUTE, 0)
+            s.set(Calendar.SECOND, 0)
+            s.set(Calendar.MILLISECOND, 0)
+            val start = s.timeInMillis
+            val end = start + 21L * 86400000L
+            val b = CalendarContract.Instances.CONTENT_URI.buildUpon()
+            ContentUris.appendId(b, start)
+            ContentUris.appendId(b, end)
+            val cur = c.contentResolver.query(
+                b.build(),
+                arrayOf(
+                    CalendarContract.Instances.TITLE,
+                    CalendarContract.Instances.CALENDAR_DISPLAY_NAME,
+                    CalendarContract.Instances.BEGIN,
+                    CalendarContract.Instances.ALL_DAY
+                ),
+                null, null, CalendarContract.Instances.BEGIN + " ASC"
+            )
+            cur?.use {
+                while (it.moveToNext()) {
+                    val title = it.getString(0) ?: continue
+                    val m = prefix.find(title) ?: continue
+                    var due = it.getLong(2)
+                    if (it.getInt(3) == 1) {
+                        val u = Calendar.getInstance(TimeZone.getTimeZone("UTC"))
+                        u.timeInMillis = due
+                        val l = Calendar.getInstance()
+                        l.clear()
+                        l.set(u.get(Calendar.YEAR), u.get(Calendar.MONTH), u.get(Calendar.DAY_OF_MONTH))
+                        due = l.timeInMillis
+                    }
+                    out.add(Task(title.substring(m.value.length).trim(), it.getString(1) ?: "", due))
+                }
+            }
+        } catch (e: Exception) {
+        }
+        return out.sortedBy { it.due }
+    }
+
+    fun match(tasks: List<Task>, lesson: String): List<Task> {
+        val ws = norm(lesson).split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 4 }.map { it.take(5) }
+        if (ws.isEmpty()) return emptyList()
+        return tasks.filter { t ->
+            val h = norm(t.cal + " " + t.title)
+            ws.any { h.contains(it) }
+        }
+    }
+}

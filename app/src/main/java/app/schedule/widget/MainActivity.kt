@@ -1,5 +1,6 @@
 package app.schedule.widget
 
+import android.Manifest
 import android.app.Activity
 import android.app.TimePickerDialog
 import android.graphics.Color
@@ -27,9 +28,10 @@ class MainActivity : Activity() {
     private var bg = 0
     private var glass = true
     private val order = listOf(2, 3, 4, 5, 6, 7, 1)
-    private val names = mapOf(2 to "Пн", 3 to "Вт", 4 to "Ср", 5 to "Чт", 6 to "Пт", 7 to "Сб", 1 to "Вс")
     private val palette = listOf("#FF3B30", "#FF9500", "#FFD60A", "#34C759", "#00C7BE", "#0A84FF", "#BF5AF2", "#FF2D92")
     private val bgs = listOf("#000000", "#101018", "#1C1C1E", "#0B1F17", "#1A0F2E", "#2B0A0A", "#FFFFFF", "#F2F2F7")
+
+    private fun s(k: String) = L.t(this, k)
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
@@ -45,6 +47,12 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         persist()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        persist()
+        render()
     }
 
     private fun persist() {
@@ -116,7 +124,7 @@ class MainActivity : Activity() {
         box.setPadding(0, dp(10), 0, dp(10))
         val line = LinearLayout(this)
         line.gravity = Gravity.CENTER_VERTICAL
-        val label = tv(if (item.t == "l") "Урок" else "Перемена", 14f, true)
+        val label = tv(if (item.t == "l") s("lesson") else s("break"), 14f, true)
         label.layoutParams = LinearLayout.LayoutParams(dp(84), -2)
         line.addView(label)
         line.addView(timeBtn({ item.s }, { item.s = it }))
@@ -126,8 +134,8 @@ class MainActivity : Activity() {
         line.addView(btn("✕") { list.remove(item); render() })
         box.addView(line)
         if (item.t == "l") {
-            box.addView(edit("Предмет", item.n) { item.n = it })
-            box.addView(edit("ДЗ (необязательно)", item.hw) { item.hw = it })
+            box.addView(edit(s("subject"), item.n) { item.n = it })
+            box.addView(edit(s("hw_opt"), item.hw) { item.hw = it })
         }
         return box
     }
@@ -147,32 +155,51 @@ class MainActivity : Activity() {
             v.setOnClickListener { f(c) }
             l.addView(v)
         }
-        val s = HorizontalScrollView(this)
-        s.addView(l)
-        return s
+        val sv = HorizontalScrollView(this)
+        sv.addView(l)
+        return sv
     }
 
     private fun add(t: String) {
         val l = data.getOrPut(day) { mutableListOf() }
-        val s = l.maxOfOrNull { it.e } ?: 480
-        l.add(Item(t, s, s + if (t == "l") 40 else 10))
+        val st = l.maxOfOrNull { it.e } ?: 480
+        l.add(Item(t, st, st + if (t == "l") 40 else 10))
         render()
     }
 
     private fun render() {
+        val dn = s("days").split(",")
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
         col.setPadding(dp(16), dp(44), dp(16), dp(40))
-        col.addView(tv("Расписание", 26f, true))
+        col.addView(tv(s("title"), 26f, true))
+
+        val lr = LinearLayout(this)
+        lr.gravity = Gravity.CENTER_VERTICAL
+        lr.setPadding(0, dp(8), 0, dp(4))
+        lr.addView(tv(s("lang") + ":  ", 14f, false, 200))
+        for ((i, n) in listOf("RU", "EN", "ES").withIndex()) {
+            val b = btn(n, if (Store.lang(this) == i) accent else 0x33FFFFFF) {
+                Store.setLang(this, i)
+                persist()
+                render()
+            }
+            val lp = LinearLayout.LayoutParams(-2, dp(38))
+            lp.rightMargin = dp(6)
+            b.layoutParams = lp
+            lr.addView(b)
+        }
+        col.addView(lr)
+
         if (data.values.sumOf { it.size } <= 1) {
-            val h = tv("Заполни 1-й урок: время и предмет. Затем жми «+ урок» и «+ перемена» — время подставится само.", 14f, false, 200)
+            val h = tv(s("hint"), 14f, false, 200)
             h.setPadding(0, dp(8), 0, dp(8))
             col.addView(h)
         }
 
         val tabs = LinearLayout(this)
         for (d in order) {
-            val b = btn(names[d] ?: "", if (d == day) accent else 0x33FFFFFF) { persist(); day = d; render() }
+            val b = btn(dn[d - 1], if (d == day) accent else 0x33FFFFFF) { persist(); day = d; render() }
             val lp = LinearLayout.LayoutParams(-2, dp(40))
             lp.rightMargin = dp(6)
             b.layoutParams = lp
@@ -188,38 +215,63 @@ class MainActivity : Activity() {
         for (item in list) col.addView(row(item, list))
 
         val bar = LinearLayout(this)
-        bar.addView(btn("+ урок") { add("l") })
+        bar.addView(btn(s("add_l")) { add("l") })
         bar.addView(tv("  "))
-        bar.addView(btn("+ перемена") { add("b") })
+        bar.addView(btn(s("add_b")) { add("b") })
         bar.addView(tv("  "))
-        bar.addView(btn("Копировать на Пн–Пт") {
+        bar.addView(btn(s("copy")) {
             for (d in 2..6) if (d != day) data[d] = (data[day] ?: mutableListOf()).map { it.copy() }.toMutableList()
             persist()
-            Toast.makeText(this, "Скопировано на Пн–Пт", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, s("copied"), Toast.LENGTH_SHORT).show()
         })
         val barScroll = HorizontalScrollView(this)
         barScroll.addView(bar)
         barScroll.setPadding(0, dp(12), 0, 0)
         col.addView(barScroll)
 
-        val t1 = tv("Цвет акцента", 16f, true)
+        val ct = tv(s("cls_title"), 16f, true)
+        ct.setPadding(0, dp(24), 0, dp(6))
+        col.addView(ct)
+        if (!Classroom.granted(this)) {
+            val pb = btn(s("cls_perm")) {
+                requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR), 7)
+            }
+            pb.layoutParams = LinearLayout.LayoutParams(-2, dp(44))
+            col.addView(pb)
+        } else {
+            val ts = Classroom.fetch(this)
+            if (ts.isEmpty()) {
+                col.addView(tv(s("cls_none"), 13f, false, 170))
+            } else {
+                for (t in ts.take(12)) {
+                    val x = tv(Classroom.date(t.due) + " · " + t.cal + "\n" + t.title, 13f, false, 210)
+                    x.setPadding(0, dp(4), 0, dp(4))
+                    col.addView(x)
+                }
+            }
+            val info = tv(s("cls_info"), 12f, false, 150)
+            info.setPadding(0, dp(8), 0, 0)
+            col.addView(info)
+        }
+
+        val t1 = tv(s("accent"), 16f, true)
         t1.setPadding(0, dp(24), 0, dp(6))
         col.addView(t1)
         col.addView(swatches(palette) { accent = Color.parseColor(it); persist(); render() })
-        val t2 = tv("Цвет фона", 16f, true)
+        val t2 = tv(s("bgc"), 16f, true)
         t2.setPadding(0, dp(16), 0, dp(6))
         col.addView(t2)
         col.addView(swatches(bgs) { bg = Color.parseColor(it); persist(); render() })
 
         val sw = Switch(this)
-        sw.text = "Liquid glass"
+        sw.text = s("glass")
         sw.isChecked = glass
         sw.setTextColor(Color.WHITE)
         sw.setPadding(0, dp(18), 0, dp(8))
         sw.setOnCheckedChangeListener { _, v -> glass = v; persist() }
         col.addView(sw)
 
-        val foot = tv("Виджет: долгое нажатие на рабочий стол → Виджеты → Расписание. Нажатие на виджет открывает это окно.", 12f, false, 150)
+        val foot = tv(s("foot"), 12f, false, 150)
         foot.setPadding(0, dp(16), 0, 0)
         col.addView(foot)
 
