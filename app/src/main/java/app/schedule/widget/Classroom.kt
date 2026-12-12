@@ -87,4 +87,60 @@ object Classroom {
             toks.any { w -> if (w.length >= 4) h.contains(w.take(5)) else words.contains(w) }
         }
     }
+
+    fun diag(c: Context): String {
+        val sb = StringBuilder()
+        try {
+            val cc = c.contentResolver.query(
+                CalendarContract.Calendars.CONTENT_URI,
+                arrayOf(
+                    CalendarContract.Calendars.CALENDAR_DISPLAY_NAME,
+                    CalendarContract.Calendars.ACCOUNT_NAME,
+                    CalendarContract.Calendars.VISIBLE,
+                    CalendarContract.Calendars.SYNC_EVENTS
+                ),
+                null, null, null
+            )
+            sb.append("Calendars: ").append(cc?.count ?: -1).append("\n")
+            var n = 0
+            cc?.use {
+                while (it.moveToNext() && n < 25) {
+                    n++
+                    val acc = (it.getString(1) ?: "").substringAfter("@")
+                    sb.append("• ").append(it.getString(0)).append(" [").append(acc)
+                        .append("] vis=").append(it.getInt(2)).append(" sync=").append(it.getInt(3)).append("\n")
+                }
+            }
+            val s = Calendar.getInstance()
+            s.set(Calendar.HOUR_OF_DAY, 0)
+            s.set(Calendar.MINUTE, 0)
+            s.set(Calendar.SECOND, 0)
+            s.set(Calendar.MILLISECOND, 0)
+            val start = s.timeInMillis
+            val b = CalendarContract.Instances.CONTENT_URI.buildUpon()
+            ContentUris.appendId(b, start)
+            ContentUris.appendId(b, start + 21L * 86400000L)
+            val ec = c.contentResolver.query(
+                b.build(),
+                arrayOf(
+                    CalendarContract.Instances.TITLE,
+                    CalendarContract.Instances.CALENDAR_DISPLAY_NAME,
+                    CalendarContract.Instances.BEGIN
+                ),
+                null, null, CalendarContract.Instances.BEGIN + " ASC"
+            )
+            sb.append("Events 21d: ").append(ec?.count ?: -1).append("\n")
+            var k = 0
+            ec?.use {
+                while (it.moveToNext() && k < 8) {
+                    k++
+                    sb.append(date(it.getLong(2))).append(" · ").append(it.getString(0))
+                        .append(" (").append(it.getString(1)).append(")\n")
+                }
+            }
+        } catch (e: Exception) {
+            sb.append("Error: ").append(e.toString())
+        }
+        return sb.toString()
+    }
 }

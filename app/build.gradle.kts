@@ -5,6 +5,15 @@ plugins {
 android {
     namespace = "app.schedule.widget"
     compileSdk = 34
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+            storeType = "pkcs12"
+        }
+    }
     defaultConfig {
         applicationId = "app.schedule.widget"
         minSdk = 26

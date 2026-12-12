@@ -415,6 +415,9 @@ class MainActivity : Activity() {
             val ts = Classroom.fetch(this)
             if (ts.isEmpty()) {
                 col.addView(tv(s("cls_none"), 13f, false, 170))
+                val dg = tv(Classroom.diag(this), 11f, false, 150)
+                dg.setPadding(0, dp(8), 0, 0)
+                col.addView(dg)
             } else {
                 for (t in ts.take(12)) {
                     val x = tv(Classroom.date(t.due) + " · " + t.cal + "\n" + t.title, 13f, false, 210)
