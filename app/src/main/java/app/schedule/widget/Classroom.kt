@@ -71,12 +71,16 @@ object Classroom {
         return out.sortedBy { it.due }
     }
 
+    private val stop = setOf("de", "la", "el", "los", "las", "del", "y", "e", "en", "the", "of", "and", "con", "por", "un", "una", "a", "o", "и", "в", "на")
+    private val sep = Regex("[^\\p{L}\\p{N}]+")
+
     fun match(tasks: List<Task>, lesson: String): List<Task> {
-        val ws = norm(lesson).split(Regex("[^\\p{L}\\p{N}]+")).filter { it.length >= 4 }.map { it.take(5) }
-        if (ws.isEmpty()) return emptyList()
+        val toks = norm(lesson).split(sep).filter { it.length >= 2 && !it[0].isDigit() && it !in stop }
+        if (toks.isEmpty()) return emptyList()
         return tasks.filter { t ->
             val h = norm(t.cal + " " + t.title)
-            ws.any { h.contains(it) }
+            val words = h.split(sep).toSet()
+            toks.any { w -> if (w.length >= 4) h.contains(w.take(5)) else words.contains(w) }
         }
     }
 }

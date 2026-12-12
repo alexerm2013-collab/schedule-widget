@@ -24,12 +24,14 @@ import java.util.Calendar
 class MainActivity : Activity() {
     private lateinit var data: MutableMap<Int, MutableList<Item>>
     private var day = Calendar.MONDAY
+    private var page = 0
     private var accent = 0
     private var bg = 0
     private var glass = true
     private val order = listOf(2, 3, 4, 5, 6, 7, 1)
     private val palette = listOf("#FF3B30", "#FF9500", "#FFD60A", "#34C759", "#00C7BE", "#0A84FF", "#BF5AF2", "#FF2D92")
     private val bgs = listOf("#000000", "#101018", "#1C1C1E", "#0B1F17", "#1A0F2E", "#2B0A0A", "#FFFFFF", "#F2F2F7")
+    private val langs = listOf("Русский", "English", "Español", "Français", "Deutsch", "Português", "Italiano", "中文", "العربية", "हिन्दी")
 
     private fun s(k: String) = L.t(this, k)
 
@@ -47,6 +49,16 @@ class MainActivity : Activity() {
     override fun onPause() {
         super.onPause()
         persist()
+    }
+
+    override fun onBackPressed() {
+        if (page == 1) {
+            persist()
+            page = 0
+            render()
+        } else {
+            super.onBackPressed()
+        }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
@@ -167,29 +179,80 @@ class MainActivity : Activity() {
         render()
     }
 
+    private fun show(col: LinearLayout) {
+        val scroll = ScrollView(this)
+        scroll.setBackgroundColor(Color.BLACK)
+        scroll.addView(col)
+        setContentView(scroll)
+    }
+
     private fun render() {
-        val dn = s("days").split(",")
+        if (page == 1) renderSettings() else renderMain()
+    }
+
+    private fun renderSettings() {
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
         col.setPadding(dp(16), dp(44), dp(16), dp(40))
-        col.addView(tv(s("title"), 26f, true))
 
-        val lr = LinearLayout(this)
-        lr.gravity = Gravity.CENTER_VERTICAL
-        lr.setPadding(0, dp(8), 0, dp(4))
-        lr.addView(tv(s("lang") + ":  ", 14f, false, 200))
-        for ((i, n) in listOf("RU", "EN", "ES").withIndex()) {
+        val head = LinearLayout(this)
+        head.gravity = Gravity.CENTER_VERTICAL
+        val back = btn("←") { persist(); page = 0; render() }
+        back.layoutParams = LinearLayout.LayoutParams(dp(56), dp(40))
+        head.addView(back)
+        head.addView(tv("   " + s("settings"), 26f, true))
+        col.addView(head)
+
+        val lt = tv(s("lang"), 16f, true)
+        lt.setPadding(0, dp(20), 0, dp(8))
+        col.addView(lt)
+        for ((i, n) in langs.withIndex()) {
             val b = btn(n, if (Store.lang(this) == i) accent else 0x33FFFFFF) {
                 Store.setLang(this, i)
                 persist()
                 render()
             }
-            val lp = LinearLayout.LayoutParams(-2, dp(38))
-            lp.rightMargin = dp(6)
+            val lp = LinearLayout.LayoutParams(-1, dp(46))
+            lp.bottomMargin = dp(6)
             b.layoutParams = lp
-            lr.addView(b)
+            col.addView(b)
         }
-        col.addView(lr)
+
+        val t1 = tv(s("accent"), 16f, true)
+        t1.setPadding(0, dp(24), 0, dp(6))
+        col.addView(t1)
+        col.addView(swatches(palette) { accent = Color.parseColor(it); persist(); render() })
+        val t2 = tv(s("bgc"), 16f, true)
+        t2.setPadding(0, dp(16), 0, dp(6))
+        col.addView(t2)
+        col.addView(swatches(bgs) { bg = Color.parseColor(it); persist(); render() })
+
+        val sw = Switch(this)
+        sw.text = s("glass")
+        sw.isChecked = glass
+        sw.setTextColor(Color.WHITE)
+        sw.setPadding(0, dp(18), 0, dp(8))
+        sw.setOnCheckedChangeListener { _, v -> glass = v; persist() }
+        col.addView(sw)
+
+        show(col)
+    }
+
+    private fun renderMain() {
+        val dn = s("days").split(",")
+        val col = LinearLayout(this)
+        col.orientation = LinearLayout.VERTICAL
+        col.setPadding(dp(16), dp(44), dp(16), dp(40))
+
+        val head = LinearLayout(this)
+        head.gravity = Gravity.CENTER_VERTICAL
+        val ttl = tv(s("title"), 26f, true)
+        ttl.layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
+        head.addView(ttl)
+        val sb = btn("⚙ " + s("settings")) { persist(); page = 1; render() }
+        sb.layoutParams = LinearLayout.LayoutParams(-2, dp(40))
+        head.addView(sb)
+        col.addView(head)
 
         if (data.values.sumOf { it.size } <= 1) {
             val h = tv(s("hint"), 14f, false, 200)
@@ -207,6 +270,7 @@ class MainActivity : Activity() {
         }
         val tabScroll = HorizontalScrollView(this)
         tabScroll.isHorizontalScrollBarEnabled = false
+        tabScroll.setPadding(0, dp(12), 0, 0)
         tabScroll.addView(tabs)
         col.addView(tabScroll)
 
@@ -254,30 +318,10 @@ class MainActivity : Activity() {
             col.addView(info)
         }
 
-        val t1 = tv(s("accent"), 16f, true)
-        t1.setPadding(0, dp(24), 0, dp(6))
-        col.addView(t1)
-        col.addView(swatches(palette) { accent = Color.parseColor(it); persist(); render() })
-        val t2 = tv(s("bgc"), 16f, true)
-        t2.setPadding(0, dp(16), 0, dp(6))
-        col.addView(t2)
-        col.addView(swatches(bgs) { bg = Color.parseColor(it); persist(); render() })
-
-        val sw = Switch(this)
-        sw.text = s("glass")
-        sw.isChecked = glass
-        sw.setTextColor(Color.WHITE)
-        sw.setPadding(0, dp(18), 0, dp(8))
-        sw.setOnCheckedChangeListener { _, v -> glass = v; persist() }
-        col.addView(sw)
-
         val foot = tv(s("foot"), 12f, false, 150)
-        foot.setPadding(0, dp(16), 0, 0)
+        foot.setPadding(0, dp(20), 0, 0)
         col.addView(foot)
 
-        val scroll = ScrollView(this)
-        scroll.setBackgroundColor(Color.BLACK)
-        scroll.addView(col)
-        setContentView(scroll)
+        show(col)
     }
 }

@@ -117,7 +117,7 @@ object Render {
                 val before = now < les[0].s
                 top = if (before) L.t(c, "before") else L.t(c, "recess")
                 sub = if (before) L.t(c, "first") else L.t(c, "next")
-                v = L.t(c, "in") + dur(c, nl.s - now)
+                v = L.t(c, "in").format(dur(c, nl.s - now))
             }
             else -> { top = L.t(c, "over"); sub = L.t(c, "next"); v = nextLesson(c, data, dow) }
         }
