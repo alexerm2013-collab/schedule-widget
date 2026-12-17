@@ -86,8 +86,29 @@ class MainActivity : Activity() {
 
     override fun onActivityResult(rq: Int, rs: Int, d: Intent?) {
         super.onActivityResult(rq, rs, d)
+        if (rq == 21) {
+            // Адрес фото хранится и на диске: пока открыта камера, система могла закрыть приложение
+            val u = camUri ?: Store.cam(this).takeIf { it.isNotEmpty() }?.let { Uri.parse(it) }
+            camUri = null
+            Store.setCam(this, "")
+            if (u == null) {
+                Toast.makeText(this, s("scan_err").format("no photo"), Toast.LENGTH_LONG).show()
+                return
+            }
+            val ok = try {
+                contentResolver.openInputStream(u)?.use { it.read() >= 0 } ?: false
+            } catch (e: Exception) {
+                false
+            }
+            if (ok) {
+                startScan(u)
+            } else {
+                try { contentResolver.delete(u, null, null) } catch (e: Exception) {}
+                if (rs == RESULT_OK) Toast.makeText(this, s("scan_err").format("empty photo"), Toast.LENGTH_LONG).show()
+            }
+            return
+        }
         if (rs != RESULT_OK) return
-        if (rq == 21) camUri?.let { startScan(it) }
         if (rq == 22) d?.data?.let { startScan(it) }
     }
 
@@ -113,6 +134,7 @@ class MainActivity : Activity() {
             val u = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)
                 ?: throw Exception("no uri")
             camUri = u
+            Store.setCam(this, u.toString())
             val i = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
             i.putExtra(MediaStore.EXTRA_OUTPUT, u)
             i.clipData = ClipData.newRawUri("", u)

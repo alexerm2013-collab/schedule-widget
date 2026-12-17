@@ -19,6 +19,11 @@ object Store {
         p(c).edit().putString("apikey", v).apply()
     }
 
+    fun cam(c: Context): String = p(c).getString("cam", "") ?: ""
+    fun setCam(c: Context, v: String) {
+        p(c).edit().putString("cam", v).apply()
+    }
+
     // 0 = Claude, 1 = Gemini (бесплатно)
     fun provider(c: Context): Int = p(c).getInt("prov", 1)
     fun setProvider(c: Context, v: Int) {
