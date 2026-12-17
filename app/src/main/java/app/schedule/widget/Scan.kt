@@ -131,12 +131,29 @@ object Scan {
     }
 
     private fun gemini(b64: String, key: String): String {
-        var r = gcall("gemini-flash-latest", b64, key)
-        if (r.first == 404) {
-            for (m in gmodels(key).take(3)) {
-                r = gcall(m, b64, key)
+        // При перегрузке (503) или лимите (429) пробуем ещё раз и другие модели
+        val names = mutableListOf("gemini-flash-latest")
+        var extra = false
+        var r = Pair(0, "")
+        var i = 0
+        while (i < names.size) {
+            var n = 0
+            while (true) {
+                r = gcall(names[i], b64, key)
                 if (r.first in 200..299) break
+                if ((r.first == 503 || r.first == 500) && n < 2) {
+                    n++
+                    Thread.sleep(3000L * n)
+                    continue
+                }
+                break
             }
+            if (r.first in 200..299) break
+            if (!extra && r.first in listOf(404, 429, 500, 503)) {
+                extra = true
+                names.addAll(gmodels(key).filter { it != names[0] }.take(3))
+            }
+            i++
         }
         if (r.first !in 200..299) throw Exception("HTTP ${r.first}: ${errText(r.second)}")
         try {
