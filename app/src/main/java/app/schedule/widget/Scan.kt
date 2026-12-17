@@ -52,7 +52,7 @@ object Scan {
         } catch (e: Exception) {
         }
         val mx = Math.max(bmp.width, bmp.height)
-        val k = if (mx > 2000) 2000f / mx else 1f
+        val k = if (mx > 1600) 1600f / mx else 1f
         if (rot != 0 || k < 1f) {
             val mt = Matrix()
             mt.postRotate(rot.toFloat())
@@ -60,7 +60,7 @@ object Scan {
             bmp = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, mt, true)
         }
         val bo = ByteArrayOutputStream()
-        bmp.compress(Bitmap.CompressFormat.JPEG, 85, bo)
+        bmp.compress(Bitmap.CompressFormat.JPEG, 80, bo)
         return Base64.encodeToString(bo.toByteArray(), Base64.NO_WRAP)
     }
 
@@ -87,19 +87,23 @@ object Scan {
         val body = JSONObject()
             .put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(p1).put(p2))))
             .put("generationConfig", JSONObject().put("responseMimeType", "application/json").put("temperature", 0))
-        val con = URL("$GBASE/$model:generateContent").openConnection() as HttpURLConnection
-        con.requestMethod = "POST"
-        con.connectTimeout = 20000
-        con.readTimeout = 120000
-        con.doOutput = true
-        con.setRequestProperty("content-type", "application/json")
-        con.setRequestProperty("x-goog-api-key", key)
-        con.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
-        val code = con.responseCode
-        val st = if (code in 200..299) con.inputStream else con.errorStream
-        val resp = st?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-        con.disconnect()
-        return Pair(code, resp)
+        try {
+            val con = URL("$GBASE/$model:generateContent").openConnection() as HttpURLConnection
+            con.requestMethod = "POST"
+            con.connectTimeout = 15000
+            con.readTimeout = 40000
+            con.doOutput = true
+            con.setRequestProperty("content-type", "application/json")
+            con.setRequestProperty("x-goog-api-key", key)
+            con.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+            val code = con.responseCode
+            val st = if (code in 200..299) con.inputStream else con.errorStream
+            val resp = st?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
+            con.disconnect()
+            return Pair(code, resp)
+        } catch (e: java.io.IOException) {
+            return Pair(408, "timeout / network: " + (e.message ?: ""))
+        }
     }
 
     // Список доступных быстрых моделей Gemini (на случай, если название поменялось)
@@ -131,8 +135,8 @@ object Scan {
     }
 
     private fun gemini(b64: String, key: String): String {
-        // При перегрузке (503) или лимите (429) пробуем ещё раз и другие модели
-        val names = mutableListOf("gemini-flash-latest")
+        // При перегрузке, лимите или таймауте пробуем другие модели
+        val names = mutableListOf("gemini-flash-latest", "gemini-flash-lite-latest")
         var extra = false
         var r = Pair(0, "")
         var i = 0
@@ -141,20 +145,21 @@ object Scan {
             while (true) {
                 r = gcall(names[i], b64, key)
                 if (r.first in 200..299) break
-                if ((r.first == 503 || r.first == 500) && n < 2) {
+                if ((r.first == 503 || r.first == 500) && n < 1) {
                     n++
-                    Thread.sleep(3000L * n)
+                    Thread.sleep(2000)
                     continue
                 }
                 break
             }
             if (r.first in 200..299) break
-            if (!extra && r.first in listOf(404, 429, 500, 503)) {
+            if (!extra && r.first in listOf(404, 408, 429, 500, 503)) {
                 extra = true
-                names.addAll(gmodels(key).filter { it != names[0] }.take(3))
+                names.addAll(gmodels(key).filter { it !in names }.take(2))
             }
             i++
         }
+        if (r.first == 408) throw Exception(r.second)
         if (r.first !in 200..299) throw Exception("HTTP ${r.first}: ${errText(r.second)}")
         try {
             val parts = JSONObject(r.second).getJSONArray("candidates").getJSONObject(0)
