@@ -14,6 +14,24 @@ object Store {
     fun bg(c: Context) = p(c).getInt("bg", 0xFF000000.toInt())
     fun glass(c: Context) = p(c).getBoolean("glass", true)
     fun lang(c: Context) = p(c).getInt("lang", 0).coerceIn(0, 9)
+    fun apiKey(c: Context): String = p(c).getString("apikey", "") ?: ""
+    fun setApiKey(c: Context, v: String) {
+        p(c).edit().putString("apikey", v).apply()
+    }
+
+    // 0 = Claude, 1 = Gemini (бесплатно)
+    fun provider(c: Context): Int = p(c).getInt("prov", 1)
+    fun setProvider(c: Context, v: Int) {
+        p(c).edit().putInt("prov", v).apply()
+    }
+
+    fun gKey(c: Context): String = p(c).getString("gkey", "") ?: ""
+    fun setGKey(c: Context, v: String) {
+        p(c).edit().putString("gkey", v).apply()
+    }
+
+    fun scanKey(c: Context): String = if (provider(c) == 1) gKey(c) else apiKey(c)
+
     fun setLang(c: Context, v: Int) {
         p(c).edit().putInt("lang", v).apply()
     }
@@ -106,7 +124,6 @@ object Store {
 
     fun forWidget(c: Context, wid: Int): Sched {
         val all = loadAll(c)
-        val id = widgetSel(c, wid)
-        return all.firstOrNull { it.id == id } ?: all.firstOrNull { it.id == activeId(c) } ?: all[0]
+        return all.firstOrNull { it.id == activeId(c) } ?: all[0]
     }
 }

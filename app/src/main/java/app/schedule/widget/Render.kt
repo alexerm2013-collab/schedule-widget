@@ -49,13 +49,15 @@ object Render {
         return p
     }
 
-    fun draw(c: Context, wPx: Int, hPx: Int, sch: Sched): Bitmap {
+    fun draw(c: Context, wPx: Int, hPx: Int, sch: Sched, wDp: Float): Bitmap {
         val bmp = Bitmap.createBitmap(wPx, hPx, Bitmap.Config.ARGB_8888)
         val cv = Canvas(bmp)
-        val sc = wPx / 400f
+        // Логическая ширина: у больших виджетов как раньше (400), у маленьких — меньше, чтобы текст не сжимался
+        val W = Math.min(wDp * 4f / 3f, 400f).coerceAtLeast(120f)
+        val sc = wPx / W
         cv.scale(sc, sc)
-        val W = 400f
         val H = hPx / sc
+        val wide = W >= 330f
 
         val accent = Store.accent(c)
         val bg = Store.bg(c)
@@ -132,23 +134,24 @@ object Render {
             cv.drawText(TextUtils.ellipsize(s, pt, maxW, TextUtils.TruncateAt.END).toString(), x, y, pt)
         }
 
-        val lw = 162f
-        val cp = tp(11f, true, fg, 230)
-        val cname = TextUtils.ellipsize("▾ " + sch.name, cp, lw - 16f, TextUtils.TruncateAt.END).toString()
-        val cw = cp.measureText(cname) + 16f
-        val chip = Paint(Paint.ANTI_ALIAS_FLAG)
-        chip.color = Color.argb(46, Color.red(fg), Color.green(fg), Color.blue(fg))
-        cv.drawRoundRect(RectF(14f, 8f, 14f + cw, 27f), 9f, 9f, chip)
-        cv.drawText(cname, 22f, 21f, cp)
-        text(top, 18f, 46f, tp(11f, false, fg, 160), lw)
-        text(greet, 18f, 72f, tp(22f, true, fg), lw)
-        text(sub, 18f, H - 48f, tp(11f, false, fg, 160), lw)
-        text(v, 18f, H - 26f, tp(17f, true, accent), lw)
+        val lw = if (wide) 162f else W - 36f
+        if (H < 120f) {
+            text(greet, 18f, 26f, tp(18f, true, fg), lw)
+            text(top, 18f, 44f, tp(10f, false, fg, 160), lw)
+            text(sub + " " + v, 18f, H - 12f, tp(12f, true, accent), lw)
+        } else {
+            text(top, 18f, 26f, tp(11f, false, fg, 160), lw)
+            text(greet, 18f, 54f, tp(22f, true, fg), lw)
+            text(sub, 18f, H - 48f, tp(11f, false, fg, 160), lw)
+            text(v, 18f, H - 26f, tp(17f, true, accent), lw)
+        }
 
         val x0 = 190f
         val rw = W - x0 - 16f
         val avail = H - 28f
-        if (les.isEmpty()) {
+        if (!wide) {
+            // узкий виджет: только левый блок
+        } else if (les.isEmpty()) {
             text(L.t(c, "add_in_app"), x0, 40f, tp(13f, false, fg, 170), rw)
         } else {
             val name = tp(14f, true, fg)

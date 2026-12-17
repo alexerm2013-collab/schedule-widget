@@ -8,12 +8,4 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:scaleType="fitXY" />
-
-    <TextView
-        android:id="@+id/pick"
-        android:layout_width="130dp"
-        android:layout_height="34dp"
-        android:layout_gravity="top|start"
-        android:layout_marginStart="6dp"
-        android:layout_marginTop="4dp" />
 </FrameLayout>

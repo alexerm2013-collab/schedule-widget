@@ -7,6 +7,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.widget.RemoteViews
 
@@ -35,22 +36,11 @@ class SchedWidget : AppWidgetProvider() {
                 updateAll(c)
                 schedule(c)
             }
-            CYCLE -> {
-                val id = i.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, -1)
-                if (id != -1) {
-                    val all = Store.loadAll(c)
-                    val cur = Store.forWidget(c, id)
-                    val nx = all[(all.indexOfFirst { it.id == cur.id } + 1) % all.size]
-                    Store.setWidgetSel(c, id, nx.id)
-                    upd(c, AppWidgetManager.getInstance(c), id)
-                }
-            }
         }
     }
 
     companion object {
         const val TICK = "app.schedule.widget.TICK"
-        const val CYCLE = "app.schedule.widget.CYCLE"
 
         private fun tickIntent(c: Context) = PendingIntent.getBroadcast(
             c, 1, Intent(c, SchedWidget::class.java).setAction(TICK),
@@ -65,22 +55,21 @@ class SchedWidget : AppWidgetProvider() {
         private fun upd(c: Context, m: AppWidgetManager, id: Int) {
             val o = m.getAppWidgetOptions(id)
             val d = c.resources.displayMetrics.density
-            var w = (o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 300) * d).toInt().coerceAtLeast(300)
-            var h = (o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 150) * d).toInt().coerceAtLeast(150)
+            val land = c.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            val wDp = (if (land) o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 300)
+            else o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 300)).toFloat().coerceAtLeast(60f)
+            val hDp = (if (land) o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 150)
+            else o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 150)).toFloat().coerceAtLeast(40f)
+            var w = (wDp * d).toInt().coerceAtLeast(1)
+            var h = (hDp * d).toInt().coerceAtLeast(1)
             val k = Math.sqrt(900_000.0 / (w.toDouble() * h))
-            if (k < 1) { w = (w * k).toInt(); h = (h * k).toInt() }
+            if (k < 1) { w = (w * k).toInt().coerceAtLeast(1); h = (h * k).toInt().coerceAtLeast(1) }
             val sch = Store.forWidget(c, id)
             val rv = RemoteViews(c.packageName, R.layout.widget)
-            rv.setImageViewBitmap(R.id.img, Render.draw(c, w, h, sch))
+            rv.setImageViewBitmap(R.id.img, Render.draw(c, w, h, sch, wDp))
             rv.setOnClickPendingIntent(
                 R.id.img,
                 PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-            )
-            val cyc = Intent(c, SchedWidget::class.java).setAction(CYCLE)
-                .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
-            rv.setOnClickPendingIntent(
-                R.id.pick,
-                PendingIntent.getBroadcast(c, 1000 + id, cyc, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
             )
             m.updateAppWidget(id, rv)
         }

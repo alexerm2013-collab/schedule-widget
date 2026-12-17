@@ -6,6 +6,36 @@ import android.content.Context
 object L {
     private val m: Map<String, Array<String>> = mapOf(
         "title" to arrayOf("Расписание", "Schedule", "Horario", "Emploi du temps", "Stundenplan", "Horário", "Orario", "课程表", "الجدول الدراسي", "समय सारणी"),
+        "sec_look" to arrayOf("Внешний вид", "Appearance", "Apariencia", "Apparence", "Aussehen", "Aparência", "Aspetto", "外观", "المظهر", "रूप"),
+        "scan_btn" to arrayOf("📷 Расписание по фото", "📷 Import from photo", "📷 Horario desde foto", "📷 Importer depuis une photo", "📷 Aus Foto importieren", "📷 Importar de foto", "📷 Importa da foto", "📷 从照片导入", "📷 استيراد من صورة", "📷 फ़ोटो से आयात करें"),
+        "take_photo" to arrayOf("Сфотографировать", "Take a photo", "Hacer una foto", "Prendre une photo", "Foto aufnehmen", "Tirar uma foto", "Scatta una foto", "拍照", "التقاط صورة", "फ़ोटो लें"),
+        "pick_photo" to arrayOf("Выбрать из галереи", "Choose from gallery", "Elegir de la galería", "Choisir dans la galerie", "Aus der Galerie wählen", "Escolher da galeria", "Scegli dalla galleria", "从相册选择", "اختيار من المعرض", "गैलरी से चुनें"),
+        "scanning" to arrayOf("Распознаю расписание…", "Reading the schedule…", "Leyendo el horario…", "Lecture de l'emploi du temps…", "Stundenplan wird gelesen…", "Lendo o horário…", "Lettura dell'orario…", "正在识别课程表…", "جارٍ قراءة الجدول…", "समय सारणी पढ़ी जा रही है…"),
+        "scan_done" to arrayOf("Готово. Проверь уроки и время, затем нажми «Сохранить».", "Done. Check the lessons and times, then tap “Save”.", "Listo. Revisa las clases y las horas y pulsa «Guardar».", "Terminé. Vérifie les cours et les horaires, puis appuie sur « Enregistrer ».", "Fertig. Prüfe Stunden und Zeiten und tippe dann auf „Speichern“.", "Pronto. Confira as aulas e os horários e toque em «Salvar».", "Fatto. Controlla lezioni e orari, poi tocca «Salva».", "完成。请检查课程和时间，然后点“保存”。", "تم. راجع الحصص والأوقات ثم اضغط «حفظ».", "हो गया। पीरियड और समय जाँचें, फिर «सहेजें» दबाएँ।"),
+        "scan_err" to arrayOf("Не получилось распознать: %s", "Couldn't read it: %s", "No se pudo leer: %s", "Lecture impossible : %s", "Konnte nicht gelesen werden: %s", "Não foi possível ler: %s", "Impossibile leggere: %s", "无法识别：%s", "تعذّرت القراءة: %s", "पढ़ नहीं सका: %s"),
+        "scan_name" to arrayOf("Из фото", "From photo", "De foto", "De la photo", "Aus Foto", "De foto", "Da foto", "照片", "من صورة", "फ़ोटो से"),
+        "need_key" to arrayOf("Сначала вставь API-ключ в настройках", "First paste your API key in Settings", "Primero pega tu clave API en Ajustes", "Colle d'abord ta clé API dans les paramètres", "Füge zuerst deinen API-Schlüssel in den Einstellungen ein", "Cole primeiro sua chave de API nas configurações", "Incolla prima la chiave API nelle impostazioni", "请先在设置中粘贴 API 密钥", "ألصق مفتاح API في الإعدادات أولاً", "पहले सेटिंग्स में API कुंजी पेस्ट करें"),
+        "ai_title" to arrayOf("Распознавание расписания по фото", "Schedule recognition from a photo", "Reconocimiento del horario por foto", "Reconnaissance de l'emploi du temps par photo", "Stundenplan-Erkennung per Foto", "Reconhecimento do horário por foto", "Riconoscimento dell'orario da foto", "通过照片识别课程表", "التعرّف على الجدول من صورة", "फ़ोटो से समय सारणी पहचान"),
+        "ai_hint" to arrayOf(
+            "Нужен API-ключ Claude (console.anthropic.com). Ключ хранится только на этом устройстве. Фото отправляется в Anthropic только в момент распознавания.",
+            "Needs a Claude API key (console.anthropic.com). The key is stored only on this device. The photo is sent to Anthropic only when you scan.",
+            "Necesita una clave API de Claude (console.anthropic.com). La clave se guarda solo en este dispositivo. La foto se envía a Anthropic solo al escanear.",
+            "Nécessite une clé API Claude (console.anthropic.com). La clé reste uniquement sur cet appareil. La photo n'est envoyée à Anthropic que lors de la lecture.",
+            "Benötigt einen Claude-API-Schlüssel (console.anthropic.com). Der Schlüssel bleibt nur auf diesem Gerät. Das Foto wird nur beim Scannen an Anthropic gesendet.",
+            "Requer uma chave de API do Claude (console.anthropic.com). A chave fica apenas neste dispositivo. A foto só é enviada à Anthropic durante a leitura.",
+            "Serve una chiave API di Claude (console.anthropic.com). La chiave resta solo su questo dispositivo. La foto viene inviata ad Anthropic solo durante la lettura.",
+            "需要 Claude API 密钥（console.anthropic.com）。密钥仅保存在此设备上。照片仅在识别时发送给 Anthropic。",
+            "يلزم مفتاح Claude API (console.anthropic.com). يُحفظ المفتاح على هذا الجهاز فقط. تُرسل الصورة إلى Anthropic فقط عند القراءة.",
+            "Claude API कुंजी चाहिए (console.anthropic.com)। कुंजी केवल इसी डिवाइस पर रहती है। फ़ोटो केवल पहचान के समय Anthropic को भेजी जाती है।"
+        ),
+        "ai_hint_g" to arrayOf(
+            "Бесплатный ключ: aistudio.google.com → Get API key. Есть лимиты на число запросов. Ключ хранится только на этом устройстве. Фото отправляется в Google только в момент распознавания. На бесплатном уровне Google может использовать данные для улучшения своих продуктов.",
+            "Free key: aistudio.google.com → Get API key. Request limits apply. The key is stored only on this device. The photo is sent to Google only when you scan. On the free tier Google may use data to improve its products."
+        ),
+        "ai_key_g" to arrayOf("Ключ Google (AIza…)", "Google key (AIza…)"),
+        "prov_g" to arrayOf("Gemini (бесплатно)", "Gemini (free)"),
+        "prov_c" to arrayOf("Claude (платно)", "Claude (paid)"),
+        "ai_key" to arrayOf("API-ключ (sk-ant-…)", "API key (sk-ant-…)"),
         "save" to arrayOf("Сохранить", "Save", "Guardar", "Enregistrer", "Speichern", "Salvar", "Salva", "保存", "حفظ", "सहेजें"),
         "saved" to arrayOf("Сохранено", "Saved", "Guardado", "Enregistré", "Gespeichert", "Salvo", "Salvato", "已保存", "تم الحفظ", "सहेजा गया"),
         "save_new" to arrayOf("Сохранить как новое", "Save as new", "Guardar como nuevo", "Enregistrer comme nouveau", "Als neu speichern", "Salvar como novo", "Salva come nuovo", "另存为新的", "حفظ كجديد", "नए के रूप में सहेजें"),

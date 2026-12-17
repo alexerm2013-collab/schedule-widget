@@ -4,6 +4,12 @@ import android.Manifest
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.TimePickerDialog
+import android.content.ClipData
+import android.content.ContentValues
+import android.content.Intent
+import android.net.Uri
+import android.provider.MediaStore
+import android.text.InputType
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -74,6 +80,88 @@ class MainActivity : Activity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         persist()
         render()
+    }
+
+    private var camUri: Uri? = null
+
+    override fun onActivityResult(rq: Int, rs: Int, d: Intent?) {
+        super.onActivityResult(rq, rs, d)
+        if (rs != RESULT_OK) return
+        if (rq == 21) camUri?.let { startScan(it) }
+        if (rq == 22) d?.data?.let { startScan(it) }
+    }
+
+    private fun scanDialog() {
+        AlertDialog.Builder(this)
+            .setTitle(s("scan_btn"))
+            .setItems(arrayOf(s("take_photo"), s("pick_photo"))) { _, w ->
+                if (Store.scanKey(this).isBlank()) {
+                    Toast.makeText(this, s("need_key"), Toast.LENGTH_LONG).show()
+                    persist()
+                    page = 1
+                    render()
+                } else if (w == 0) takePhoto() else pickPhoto()
+            }
+            .show()
+    }
+
+    private fun takePhoto() {
+        try {
+            val v = ContentValues()
+            v.put(MediaStore.Images.Media.DISPLAY_NAME, "schedule_" + System.currentTimeMillis() + ".jpg")
+            v.put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+            val u = contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v)
+                ?: throw Exception("no uri")
+            camUri = u
+            val i = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+            i.putExtra(MediaStore.EXTRA_OUTPUT, u)
+            i.clipData = ClipData.newRawUri("", u)
+            i.addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            startActivityForResult(i, 21)
+        } catch (e: Exception) {
+            Toast.makeText(this, s("scan_err").format(e.message ?: e.toString()), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun pickPhoto() {
+        try {
+            val i = Intent(Intent.ACTION_GET_CONTENT)
+            i.type = "image/*"
+            i.addCategory(Intent.CATEGORY_OPENABLE)
+            startActivityForResult(i, 22)
+        } catch (e: Exception) {
+            Toast.makeText(this, s("scan_err").format(e.message ?: e.toString()), Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun startScan(uri: Uri) {
+        val key = Store.scanKey(this)
+        val prov = Store.provider(this)
+        if (key.isBlank()) {
+            Toast.makeText(this, s("need_key"), Toast.LENGTH_LONG).show()
+            return
+        }
+        val dlg = AlertDialog.Builder(this).setMessage(s("scanning")).setCancelable(false).show()
+        Thread {
+            val r = runCatching { Scan.recognize(this@MainActivity, uri, prov, key) }
+            runOnUiThread {
+                try { dlg.dismiss() } catch (e: Exception) {}
+                val m = r.getOrNull()
+                if (m != null) {
+                    val n = Sched(newId(), s("scan_name") + " " + (scheds.size + 1), m)
+                    scheds.add(n)
+                    cur = n
+                    day = order.firstOrNull { d -> (m[d] ?: emptyList<Item>()).any { it.t == "l" } } ?: day
+                    persist()
+                    page = 0
+                    render()
+                    Toast.makeText(this@MainActivity, s("scan_done"), Toast.LENGTH_LONG).show()
+                } else {
+                    val msg = r.exceptionOrNull()?.message ?: "?"
+                    Toast.makeText(this@MainActivity, s("scan_err").format(msg), Toast.LENGTH_LONG).show()
+                }
+            }
+        }.start()
     }
 
     private fun persist() {
@@ -273,6 +361,12 @@ class MainActivity : Activity() {
         if (page == 1) renderSettings() else renderMain()
     }
 
+    private fun sect(col: LinearLayout, t: String) {
+        val x = tv(t, 16f, true)
+        x.setPadding(0, dp(28), 0, dp(6))
+        col.addView(x)
+    }
+
     private fun renderSettings() {
         val col = LinearLayout(this)
         col.orientation = LinearLayout.VERTICAL
@@ -286,9 +380,108 @@ class MainActivity : Activity() {
         head.addView(tv("   " + s("settings"), 26f, true))
         col.addView(head)
 
-        val lt = tv(s("lang"), 16f, true)
-        lt.setPadding(0, dp(20), 0, dp(8))
-        col.addView(lt)
+        // Внешний вид
+        sect(col, s("sec_look"))
+        col.addView(tv(s("accent"), 13f, false, 170))
+        col.addView(swatches(palette) { accent = Color.parseColor(it); persist(); render() })
+        val t2 = tv(s("bgc"), 13f, false, 170)
+        t2.setPadding(0, dp(14), 0, dp(6))
+        col.addView(t2)
+        col.addView(swatches(bgs) { bg = Color.parseColor(it); persist(); render() })
+
+        val sw = Switch(this)
+        sw.text = s("glass")
+        sw.isChecked = glass
+        sw.setTextColor(Color.WHITE)
+        sw.setPadding(0, dp(18), 0, dp(8))
+        sw.setOnCheckedChangeListener { _, v -> glass = v; persist() }
+        col.addView(sw)
+
+        // Google Classroom и календари
+        sect(col, s("cls_title"))
+        if (!Classroom.granted(this)) {
+            val pb = btn(s("cls_perm")) {
+                requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR), 7)
+            }
+            pb.layoutParams = LinearLayout.LayoutParams(-2, dp(44))
+            col.addView(pb)
+        } else {
+            val ts = Classroom.fetch(this)
+            if (ts.isEmpty()) {
+                col.addView(tv(s("cls_none"), 13f, false, 170))
+                val dg = tv(Classroom.diag(this), 11f, false, 150)
+                dg.setPadding(0, dp(8), 0, 0)
+                col.addView(dg)
+            } else {
+                for (t in ts.take(12)) {
+                    val x = tv(Classroom.date(t.due) + " · " + t.cal + "\n" + t.title, 13f, false, 210)
+                    x.setPadding(0, dp(4), 0, dp(4))
+                    col.addView(x)
+                }
+            }
+            val info = tv(s("cls_info"), 12f, false, 150)
+            info.setPadding(0, dp(8), 0, 0)
+            col.addView(info)
+
+            val cth = tv(s("cal_title"), 14f, true)
+            cth.setPadding(0, dp(20), 0, dp(4))
+            col.addView(cth)
+            col.addView(tv(s("cal_hint"), 12f, false, 170))
+            if (!Classroom.canWrite(this)) {
+                val wb = btn(s("cal_perm")) {
+                    requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR), 8)
+                }
+                val wlp = LinearLayout.LayoutParams(-2, dp(44))
+                wlp.topMargin = dp(8)
+                wb.layoutParams = wlp
+                col.addView(wb)
+            } else {
+                val cals = Classroom.calendars(this)
+                    .filter { it.accType == "com.google" && !it.account.endsWith("@gmail.com") }
+                    .sortedBy { it.name }
+                for (cl in cals) {
+                    val csw = Switch(this)
+                    csw.text = cl.name
+                    csw.isChecked = cl.vis && cl.sync
+                    csw.setTextColor(Color.WHITE)
+                    csw.setPadding(0, dp(6), 0, dp(6))
+                    csw.setOnCheckedChangeListener { _, on ->
+                        val r = Classroom.setSync(this, cl, on)
+                        if (r.startsWith("Error")) Toast.makeText(this, r, Toast.LENGTH_LONG).show()
+                        render()
+                    }
+                    col.addView(csw)
+                }
+            }
+        }
+
+        // Распознавание расписания по фото
+        sect(col, s("ai_title"))
+        val pr = LinearLayout(this)
+        for ((i, n) in listOf(s("prov_g"), s("prov_c")).withIndex()) {
+            val pv = if (i == 0) 1 else 0
+            val b = btn(n, if (Store.provider(this) == pv) accent else 0x33FFFFFF) {
+                Store.setProvider(this, pv)
+                render()
+            }
+            val lp = LinearLayout.LayoutParams(0, dp(44), 1f)
+            lp.rightMargin = dp(6)
+            b.layoutParams = lp
+            pr.addView(b)
+        }
+        col.addView(pr)
+        val gem = Store.provider(this) == 1
+        val ah = tv(s(if (gem) "ai_hint_g" else "ai_hint"), 12f, false, 170)
+        ah.setPadding(0, dp(10), 0, dp(4))
+        col.addView(ah)
+        val ke = if (gem) edit(s("ai_key_g"), Store.gKey(this)) { Store.setGKey(this, it.trim()) }
+        else edit(s("ai_key"), Store.apiKey(this)) { Store.setApiKey(this, it.trim()) }
+        ke.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+        ke.setSingleLine(true)
+        col.addView(ke)
+
+        // Язык
+        sect(col, s("lang"))
         for ((i, n) in langs.withIndex()) {
             val b = btn(n, if (Store.lang(this) == i) accent else 0x33FFFFFF) {
                 Store.setLang(this, i)
@@ -301,22 +494,9 @@ class MainActivity : Activity() {
             col.addView(b)
         }
 
-        val t1 = tv(s("accent"), 16f, true)
-        t1.setPadding(0, dp(24), 0, dp(6))
-        col.addView(t1)
-        col.addView(swatches(palette) { accent = Color.parseColor(it); persist(); render() })
-        val t2 = tv(s("bgc"), 16f, true)
-        t2.setPadding(0, dp(16), 0, dp(6))
-        col.addView(t2)
-        col.addView(swatches(bgs) { bg = Color.parseColor(it); persist(); render() })
-
-        val sw = Switch(this)
-        sw.text = s("glass")
-        sw.isChecked = glass
-        sw.setTextColor(Color.WHITE)
-        sw.setPadding(0, dp(18), 0, dp(8))
-        sw.setOnCheckedChangeListener { _, v -> glass = v; persist() }
-        col.addView(sw)
+        val foot = tv(s("foot"), 12f, false, 150)
+        foot.setPadding(0, dp(24), 0, 0)
+        col.addView(foot)
 
         show(col)
     }
@@ -343,6 +523,7 @@ class MainActivity : Activity() {
                 persist()
                 cur = sc
                 Store.setActive(this, sc.id)
+                SchedWidget.updateAll(this)
                 render()
             }
             val lp = LinearLayout.LayoutParams(-2, dp(40))
@@ -358,6 +539,12 @@ class MainActivity : Activity() {
         sScroll.setPadding(0, dp(12), 0, 0)
         sScroll.addView(sbar)
         col.addView(sScroll)
+
+        val scanB = btn(s("scan_btn"), accent) { scanDialog() }
+        val slp = LinearLayout.LayoutParams(-1, dp(46))
+        slp.topMargin = dp(12)
+        scanB.layoutParams = slp
+        col.addView(scanB)
 
         val act = LinearLayout(this)
         act.setPadding(0, dp(8), 0, 0)
@@ -406,72 +593,6 @@ class MainActivity : Activity() {
         barScroll.addView(bar)
         barScroll.setPadding(0, dp(12), 0, 0)
         col.addView(barScroll)
-
-        val ct = tv(s("cls_title"), 16f, true)
-        ct.setPadding(0, dp(24), 0, dp(6))
-        col.addView(ct)
-        if (!Classroom.granted(this)) {
-            val pb = btn(s("cls_perm")) {
-                requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR), 7)
-            }
-            pb.layoutParams = LinearLayout.LayoutParams(-2, dp(44))
-            col.addView(pb)
-        } else {
-            val ts = Classroom.fetch(this)
-            if (ts.isEmpty()) {
-                col.addView(tv(s("cls_none"), 13f, false, 170))
-                val dg = tv(Classroom.diag(this), 11f, false, 150)
-                dg.setPadding(0, dp(8), 0, 0)
-                col.addView(dg)
-            } else {
-                for (t in ts.take(12)) {
-                    val x = tv(Classroom.date(t.due) + " · " + t.cal + "\n" + t.title, 13f, false, 210)
-                    x.setPadding(0, dp(4), 0, dp(4))
-                    col.addView(x)
-                }
-            }
-            val info = tv(s("cls_info"), 12f, false, 150)
-            info.setPadding(0, dp(8), 0, 0)
-            col.addView(info)
-
-            val cth = tv(s("cal_title"), 16f, true)
-            cth.setPadding(0, dp(24), 0, dp(4))
-            col.addView(cth)
-            col.addView(tv(s("cal_hint"), 12f, false, 170))
-            if (!Classroom.canWrite(this)) {
-                val wb = btn(s("cal_perm")) {
-                    requestPermissions(arrayOf(Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR), 8)
-                }
-                val wlp = LinearLayout.LayoutParams(-2, dp(44))
-                wlp.topMargin = dp(8)
-                wb.layoutParams = wlp
-                col.addView(wb)
-            } else {
-                val cals = Classroom.calendars(this)
-                    .filter { it.accType == "com.google" && !it.account.endsWith("@gmail.com") }
-                    .sortedBy { it.name }
-                for (cl in cals) {
-                    val csw = Switch(this)
-                    csw.text = cl.name
-                    csw.isChecked = cl.vis && cl.sync
-                    csw.setTextColor(Color.WHITE)
-                    csw.setPadding(0, dp(6), 0, dp(6))
-                    csw.setOnCheckedChangeListener { _, on ->
-                        val r = Classroom.setSync(this, cl, on)
-                        if (r.startsWith("Error")) Toast.makeText(this, r, Toast.LENGTH_LONG).show()
-                        render()
-                    }
-                    col.addView(csw)
-                }
-            }
-        }
-
-        val foot = tv(s("foot"), 12f, false, 150)
-        foot.setPadding(0, dp(20), 0, 0)
-        col.addView(foot)
-        val foot2 = tv(s("foot2"), 12f, false, 150)
-        foot2.setPadding(0, dp(6), 0, 0)
-        col.addView(foot2)
 
         show(col)
     }
