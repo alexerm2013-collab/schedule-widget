@@ -268,10 +268,69 @@ class MainActivity : Activity() {
         line.addView(btn("✕") { list.remove(item); render() })
         box.addView(line)
         if (item.t == "l") {
-            box.addView(edit(s("subject"), item.n) { item.n = it })
+            val sl = LinearLayout(this)
+            sl.gravity = Gravity.CENTER_VERTICAL
+            val eb = btn(item.emoji().ifEmpty { "🙂" }) { emojiDialog(item) }
+            eb.textSize = 20f
+            eb.setPadding(0, 0, 0, 0)
+            eb.layoutParams = LinearLayout.LayoutParams(dp(52), dp(46))
+            sl.addView(eb)
+            val se = edit(s("subject"), item.n) { item.n = it }
+            val slp = LinearLayout.LayoutParams(0, -2, 1f)
+            slp.leftMargin = dp(8)
+            se.layoutParams = slp
+            sl.addView(se)
+            box.addView(sl)
             box.addView(edit(s("hw_opt"), item.hw) { item.hw = it })
         }
         return box
+    }
+
+    private fun emojiDialog(item: Item) {
+        val box = LinearLayout(this)
+        box.orientation = LinearLayout.VERTICAL
+        box.setPadding(dp(12), dp(8), dp(12), dp(8))
+        var dlg: AlertDialog? = null
+        var line: LinearLayout? = null
+        for ((i, e) in Emoji.all.withIndex()) {
+            if (i % 6 == 0) {
+                line = LinearLayout(this)
+                box.addView(line)
+            }
+            val t = TextView(this)
+            t.text = e
+            t.textSize = 26f
+            t.gravity = Gravity.CENTER
+            t.layoutParams = LinearLayout.LayoutParams(0, dp(52), 1f)
+            t.setOnClickListener {
+                item.em = e
+                dlg?.dismiss()
+                render()
+            }
+            line?.addView(t)
+        }
+        val own = EditText(this)
+        own.hint = s("emoji_own")
+        own.textSize = 18f
+        own.setSingleLine(true)
+        box.addView(own)
+        val sv = ScrollView(this)
+        sv.addView(box)
+        val d = AlertDialog.Builder(this)
+            .setTitle(s("emoji_title"))
+            .setView(sv)
+            .setPositiveButton("OK") { _, _ ->
+                val v = own.text.toString().trim()
+                if (v.isNotEmpty()) {
+                    item.em = v.take(8)
+                    render()
+                }
+            }
+            .setNeutralButton(s("emoji_auto")) { _, _ -> item.em = ""; render() }
+            .setNegativeButton(s("emoji_none")) { _, _ -> item.em = "-"; render() }
+            .create()
+        dlg = d
+        d.show()
     }
 
     private fun swatches(cols: List<String>, f: (String) -> Unit): View {

@@ -95,6 +95,7 @@ object Render {
         val les = items.filter { it.t == "l" }
         val cur = items.firstOrNull { it.s <= now && now < it.e }
         val nl = les.firstOrNull { it.s > now }
+        val fe = (if (cur != null && cur.t == "l") cur else nl)?.emoji() ?: ""
 
         val tasks = Classroom.fetch(c)
         val hwt = les.map { l ->
@@ -135,15 +136,18 @@ object Render {
         }
 
         val lw = if (wide) 162f else W - 36f
+        val topW = if (fe.isNotEmpty()) lw - 34f else lw
         if (H < 120f) {
-            text(greet, 18f, 26f, tp(18f, true, fg), lw)
+            text(greet, 18f, 26f, tp(18f, true, fg), if (fe.isNotEmpty()) lw - 28f else lw)
             text(top, 18f, 44f, tp(10f, false, fg, 160), lw)
             text(sub + " " + v, 18f, H - 12f, tp(12f, true, accent), lw)
+            if (fe.isNotEmpty()) cv.drawText(fe, 18f + lw - 22f, 26f, tp(20f, false, Color.WHITE))
         } else {
-            text(top, 18f, 26f, tp(11f, false, fg, 160), lw)
+            text(top, 18f, 26f, tp(11f, false, fg, 160), topW)
             text(greet, 18f, 54f, tp(22f, true, fg), lw)
             text(sub, 18f, H - 48f, tp(11f, false, fg, 160), lw)
             text(v, 18f, H - 26f, tp(17f, true, accent), lw)
+            if (fe.isNotEmpty()) cv.drawText(fe, 18f + lw - 28f, 29f, tp(24f, false, Color.WHITE))
         }
 
         val x0 = 190f
@@ -181,9 +185,16 @@ object Render {
                 name.color = if (isCur) Color.WHITE else fg
                 time.color = if (isCur) Color.WHITE else fg
                 time.alpha = if (isCur) 220 else 170
-                text("${i + 1}. ${Classroom.disp(l.n).ifBlank { L.t(c, "lesson") }}", x0, y + 16f, name, rw - 50f)
+                val em = l.emoji()
+                val nm = Classroom.disp(l.n).ifBlank { L.t(c, "lesson") }
+                if (em.isNotEmpty()) {
+                    cv.drawText(em, x0, y + 17f, tp(15f, false, Color.WHITE))
+                    text(nm, x0 + 24f, y + 16f, name, rw - 74f)
+                } else {
+                    text("${i + 1}. $nm", x0, y + 16f, name, rw - 50f)
+                }
                 cv.drawText(fmt(l.s), W - 14f, y + 15.5f, time)
-                if (hwt[i].isNotBlank()) text(L.t(c, "hw") + hwt[i], x0 + 8f, y + 33f, hwp, rw - 8f)
+                if (hwt[i].isNotBlank()) text(L.t(c, "hw") + hwt[i], x0 + (if (em.isNotEmpty()) 24f else 8f), y + 33f, hwp, rw - (if (em.isNotEmpty()) 24f else 8f))
                 y += hgt(i)
             }
         }

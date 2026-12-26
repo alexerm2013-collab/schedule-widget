@@ -20,12 +20,12 @@ object Scan {
 
     private const val PROMPT = "This is a photo or screenshot of a school timetable. " +
         "Extract every lesson and every break. Reply with JSON only, no other text, in exactly this format: " +
-        "{\"days\":{\"2\":[{\"t\":\"l\",\"s\":480,\"e\":540,\"n\":\"Subject\"},{\"t\":\"b\",\"s\":660,\"e\":690}]}} " +
+        "{\"days\":{\"2\":[{\"t\":\"l\",\"s\":480,\"e\":540,\"n\":\"Subject\",\"m\":\"➗\"},{\"t\":\"b\",\"s\":660,\"e\":690}]}} " +
         "Keys of days: 2=Monday, 3=Tuesday, 4=Wednesday, 5=Thursday, 6=Friday, 7=Saturday, 1=Sunday; include only days that appear in the timetable. " +
         "t is \"l\" for a lesson and \"b\" for a break (recess, lunch). " +
         "s and e are the start and end times in minutes after midnight (08:00 = 480, 11:30 = 690). Use the times written in the timetable. " +
         "If the timetable shows no times, assume lessons of 60 minutes starting at 08:00 with a 30 minute break after the third lesson. " +
-        "n is the subject name exactly as written in the image, in its original language; breaks have no n. " +
+        "n is the subject name exactly as written in the image, in its original language; breaks have no n and no m. m is a single emoji that best represents the subject (for example ➗ for mathematics, 🇬🇧 for English). " +
         "Skip empty cells. Sort each day by start time."
 
     private fun jpeg(c: Context, uri: Uri): String {
@@ -236,7 +236,8 @@ object Scan {
                 val e = x.optInt("e", -1)
                 if (s < 0 || e <= s || e > 1440) continue
                 val n = if (t == "l" && !x.isNull("n")) x.optString("n").trim() else ""
-                l.add(Item(t, s, e, n))
+                val m = if (t == "l" && !x.isNull("m")) x.optString("m").trim().take(8) else ""
+                l.add(Item(t, s, e, n, "", m))
             }
             l.sortBy { it.s }
             if (l.isNotEmpty()) res[d] = l

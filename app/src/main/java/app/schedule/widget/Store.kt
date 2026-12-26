@@ -4,7 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 
-data class Item(var t: String, var s: Int, var e: Int, var n: String = "", var hw: String = "")
+data class Item(var t: String, var s: Int, var e: Int, var n: String = "", var hw: String = "", var em: String = "")
 
 data class Sched(var id: String, var name: String, var days: MutableMap<Int, MutableList<Item>>)
 
@@ -98,7 +98,7 @@ object Store {
                     val l = mutableListOf<Item>()
                     for (j in 0 until arr.length()) {
                         val x = arr.getJSONObject(j)
-                        l.add(Item(x.getString("t"), x.getInt("s"), x.getInt("e"), x.optString("n"), x.optString("hw")))
+                        l.add(Item(x.getString("t"), x.getInt("s"), x.getInt("e"), x.optString("n"), x.optString("hw"), x.optString("em")))
                     }
                     m[k.toInt()] = l
                 }
@@ -119,7 +119,7 @@ object Store {
             val d = JSONObject()
             for ((k, l) in s.days) {
                 val arr = JSONArray()
-                for (x in l) arr.put(JSONObject().put("t", x.t).put("s", x.s).put("e", x.e).put("n", x.n).put("hw", x.hw))
+                for (x in l) arr.put(JSONObject().put("t", x.t).put("s", x.s).put("e", x.e).put("n", x.n).put("hw", x.hw).put("em", x.em))
                 d.put(k.toString(), arr)
             }
             a.put(JSONObject().put("id", s.id).put("name", s.name).put("days", d))
