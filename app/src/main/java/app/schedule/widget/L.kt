@@ -5,7 +5,7 @@ import android.content.Context
 // Порядок языков: ru, en, es, fr, de, pt, it, zh, ar, hi
 object L {
     private val m: Map<String, Array<String>> = mapOf(
-        "title" to arrayOf("Расписание", "Schedule", "Horario", "Emploi du temps", "Stundenplan", "Horário", "Orario", "课程表", "الجدول الدراسي", "समय सारणी"),
+        "title" to arrayOf("EdBook"),
         "sec_look" to arrayOf("Внешний вид", "Appearance", "Apariencia", "Apparence", "Aussehen", "Aparência", "Aspetto", "外观", "المظهر", "रूप"),
         "scan_btn" to arrayOf("📷 Расписание по фото", "📷 Import from photo", "📷 Horario desde foto", "📷 Importer depuis une photo", "📷 Aus Foto importieren", "📷 Importar de foto", "📷 Importa da foto", "📷 从照片导入", "📷 استيراد من صورة", "📷 फ़ोटो से आयात करें"),
         "take_photo" to arrayOf("Сфотографировать", "Take a photo", "Hacer una foto", "Prendre une photo", "Foto aufnehmen", "Tirar uma foto", "Scatta una foto", "拍照", "التقاط صورة", "फ़ोटो लें"),

@@ -40,6 +40,15 @@ object Render {
         return "—"
     }
 
+    private fun nextFirst(data: Map<Int, List<Item>>, dow: Int): Item? {
+        for (i in 1..7) {
+            val d = (dow - 1 + i) % 7 + 1
+            val f = data[d].orEmpty().filter { it.t == "l" }.minByOrNull { it.s }
+            if (f != null) return f
+        }
+        return null
+    }
+
     private fun tp(size: Float, bold: Boolean, col: Int, alpha: Int = 255): TextPaint {
         val p = TextPaint(Paint.ANTI_ALIAS_FLAG)
         p.textSize = size
@@ -132,6 +141,7 @@ object Render {
         }
 
         fun text(s: String, x: Float, y: Float, pt: TextPaint, maxW: Float) {
+            if (maxW <= 0f) return
             cv.drawText(TextUtils.ellipsize(s, pt, maxW, TextUtils.TruncateAt.END).toString(), x, y, pt)
         }
 
@@ -152,29 +162,21 @@ object Render {
 
         val x0 = 190f
         val rw = W - x0 - 16f
-        val avail = H - 28f
         if (!wide) {
             // узкий виджет: только левый блок
         } else if (les.isEmpty()) {
             text(L.t(c, "add_in_app"), x0, 40f, tp(13f, false, fg, 170), rw)
         } else {
+            // справа только то, что идёт сейчас, и то, что дальше
             val name = tp(14f, true, fg)
             val time = tp(11f, false, fg, 170)
             time.textAlign = Paint.Align.RIGHT
             val hwp = tp(11f, false, fg, 170)
-            fun hgt(i: Int) = if (hwt[i].isNotBlank()) 36f else 24f
-            fun endIdx(s: Int): Int {
-                var h = 0f
-                var i = s
-                while (i < les.size && h + hgt(i) <= avail) { h += hgt(i); i++ }
-                return i
-            }
-            val focus: Item? = if (cur != null && cur.t == "l") cur else nl
-            val fi = if (focus != null) les.indexOf(focus) else 0
-            var start = 0
-            while (start < fi && endIdx(start) <= fi) start++
+            val shown = mutableListOf<Int>()
+            if (cur != null && cur.t == "l") shown.add(les.indexOf(cur))
+            if (nl != null) shown.add(les.indexOf(nl))
             var y = 16f
-            for (i in start until endIdx(start)) {
+            for (i in shown) {
                 val l = les[i]
                 val isCur = l === cur
                 if (isCur) {
@@ -195,7 +197,7 @@ object Render {
                 }
                 cv.drawText(fmt(l.s), W - 14f, y + 15.5f, time)
                 if (hwt[i].isNotBlank()) text(L.t(c, "hw") + hwt[i], x0 + (if (em.isNotEmpty()) 24f else 8f), y + 33f, hwp, rw - (if (em.isNotEmpty()) 24f else 8f))
-                y += hgt(i)
+                y += if (hwt[i].isNotBlank()) 36f else 24f
             }
         }
         return bmp
