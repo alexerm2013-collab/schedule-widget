@@ -167,14 +167,25 @@ object Render {
         } else if (les.isEmpty()) {
             text(L.t(c, "add_in_app"), x0, 40f, tp(13f, false, fg, 170), rw)
         } else {
-            // справа только то, что идёт сейчас, и то, что дальше
+            // справа: текущий урок и все оставшиеся на сегодня (прошедшие скрыты)
             val name = tp(14f, true, fg)
             val time = tp(11f, false, fg, 170)
             time.textAlign = Paint.Align.RIGHT
             val hwp = tp(11f, false, fg, 170)
+            val avail = H - 28f
             val shown = mutableListOf<Int>()
-            if (cur != null && cur.t == "l") shown.add(les.indexOf(cur))
-            if (nl != null) shown.add(les.indexOf(nl))
+            val fo: Item? = if (cur != null && cur.t == "l") cur else nl
+            if (fo != null) {
+                var hsum = 0f
+                var i = les.indexOf(fo)
+                while (i < les.size) {
+                    val hh = if (hwt[i].isNotBlank()) 36f else 24f
+                    if (hsum + hh > avail) break
+                    shown.add(i)
+                    hsum += hh
+                    i++
+                }
+            }
             var y = 16f
             for (i in shown) {
                 val l = les[i]
