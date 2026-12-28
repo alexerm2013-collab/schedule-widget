@@ -167,48 +167,59 @@ object Render {
         } else if (les.isEmpty()) {
             text(L.t(c, "add_in_app"), x0, 40f, tp(13f, false, fg, 170), rw)
         } else {
-            // справа: текущий урок и все оставшиеся на сегодня (прошедшие скрыты)
+            // справа: все уроки дня; прошедшие бледные, текущий с плашкой.
+            // Если не помещаются — сначала убираем самые ранние прошедшие.
             val name = tp(14f, true, fg)
             val time = tp(11f, false, fg, 170)
             time.textAlign = Paint.Align.RIGHT
             val hwp = tp(11f, false, fg, 170)
             val avail = H - 28f
-            val shown = mutableListOf<Int>()
+            fun hh(i: Int): Float = if (hwt[i].isNotBlank()) 36f else 24f
             val fo: Item? = if (cur != null && cur.t == "l") cur else nl
-            if (fo != null) {
-                var hsum = 0f
-                var i = les.indexOf(fo)
-                while (i < les.size) {
-                    val hh = if (hwt[i].isNotBlank()) 36f else 24f
-                    if (hsum + hh > avail) break
-                    shown.add(i)
-                    hsum += hh
-                    i++
-                }
+            val fi = if (fo != null) les.indexOf(fo) else les.size - 1
+            var start = 0
+            while (start < fi) {
+                var tot = 0f
+                for (j in start until les.size) tot += hh(j)
+                if (tot <= avail) break
+                start++
+            }
+            val shown = mutableListOf<Int>()
+            var hs = 0f
+            var k = start
+            while (k < les.size) {
+                if (hs + hh(k) > avail) break
+                shown.add(k)
+                hs += hh(k)
+                k++
             }
             var y = 16f
             for (i in shown) {
                 val l = les[i]
                 val isCur = l === cur
+                val past = !isCur && l.e <= now
                 if (isCur) {
                     val bp = Paint(Paint.ANTI_ALIAS_FLAG)
                     bp.color = accent
                     cv.drawRoundRect(RectF(x0 - 6f, y, W - 10f, y + 22f), 9f, 9f, bp)
                 }
                 name.color = if (isCur) Color.WHITE else fg
+                name.alpha = if (past) 110 else 255
                 time.color = if (isCur) Color.WHITE else fg
-                time.alpha = if (isCur) 220 else 170
+                time.alpha = if (isCur) 220 else if (past) 90 else 170
                 val em = l.emoji()
                 val nm = Classroom.disp(l.n).ifBlank { L.t(c, "lesson") }
                 if (em.isNotEmpty()) {
-                    cv.drawText(em, x0, y + 17f, tp(15f, false, Color.WHITE))
+                    val ep = tp(15f, false, Color.WHITE)
+                    ep.alpha = if (past) 110 else 255
+                    cv.drawText(em, x0, y + 17f, ep)
                     text(nm, x0 + 24f, y + 16f, name, rw - 74f)
                 } else {
                     text("${i + 1}. $nm", x0, y + 16f, name, rw - 50f)
                 }
                 cv.drawText(fmt(l.s), W - 14f, y + 15.5f, time)
                 if (hwt[i].isNotBlank()) text(L.t(c, "hw") + hwt[i], x0 + (if (em.isNotEmpty()) 24f else 8f), y + 33f, hwp, rw - (if (em.isNotEmpty()) 24f else 8f))
-                y += if (hwt[i].isNotBlank()) 36f else 24f
+                y += hh(i)
             }
         }
         return bmp
